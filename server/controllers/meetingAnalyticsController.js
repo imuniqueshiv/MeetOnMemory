@@ -42,7 +42,7 @@ export const getMeetingAnalytics = async (req, res) => {
 
     const analytics = await MeetingAnalytics.findOne({ meeting: meetingId })
       .populate("speakers.userId", "name email profilePicture")
-      .populate("meeting", "title date meetingType participants");
+      .populate("meeting", "title date meetingType participants organization");
 
     if (!analytics) {
       return res.status(404).json({
