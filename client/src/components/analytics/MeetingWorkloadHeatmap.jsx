@@ -66,10 +66,8 @@ const MeetingWorkloadHeatmap = ({ organizationId }) => {
         </div>
 
         {days.map((dayName, dayIndex) => {
-          // Find data for this day
-          const dayData = heatmapData.find((d) => d.day === dayIndex) || {
-            hours: Array(24).fill(0),
-          };
+          // The service returns a 7x24 array, so rows are addressed by index.
+          const dayData = heatmapData?.[dayIndex] || Array(24).fill(0);
 
           return (
             <div key={dayIndex} className="flex items-center mb-1">
@@ -77,7 +75,7 @@ const MeetingWorkloadHeatmap = ({ organizationId }) => {
                 {dayName}
               </div>
               {hours.map((hour) => {
-                const density = dayData.hours[hour] || 0;
+                const density = dayData[hour] || 0;
                 return (
                   <div
                     key={hour}

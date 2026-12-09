@@ -1,5 +1,6 @@
 import MeetingAnalytics from "../models/MeetingAnalytics.js";
 import Meeting from "../models/meetingModel.js";
+import Transcript from "../models/transcriptModel.js";
 import Policy from "../models/policyModel.js";
 import Decision from "../models/decisionModel.js";
 import ActionItem from "../models/actionItemModel.js";
@@ -90,6 +91,21 @@ export const triggerAnalysis = async (req, res) => {
         message: "Analysis already in progress",
         status: "analyzing",
       });
+    }
+
+    // Reject before accepting the request when there is nothing to analyze.
+    // analyzeMeeting() validates this too, but by then the async job has
+    // already returned 202 and the client would poll for a record that is
+    // never created.
+    const transcript = await Transcript.findOne({ meeting: meetingId });
+    if (
+      !transcript ||
+      !transcript.segments ||
+      transcript.segments.length === 0
+    ) {
+      return res
+        .status(400)
+        .json({ message: "No transcript data available for analysis" });
     }
 
     // Trigger analysis asynchronously
