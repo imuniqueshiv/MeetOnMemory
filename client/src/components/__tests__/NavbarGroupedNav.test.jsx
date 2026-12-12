@@ -58,6 +58,7 @@ vi.mock("react-i18next", () => ({
         "navbar.adminPanel": "Admin Panel",
         "navbar.openMenu": "Open menu",
         "navbar.closeMenu": "Close menu",
+        "navbar.theme": "Theme",
         "navbar.notifications": "Notifications",
         "navbar.myProfile": "My Profile",
         "navbar.settings": "Settings",
@@ -105,6 +106,7 @@ vi.mock("socket.io-client", () => ({
 const mockThemeContext = {
   theme: "light",
   toggleTheme: vi.fn(),
+  setThemeMode: vi.fn(),
   setTheme: vi.fn(),
   mounted: true,
 };
@@ -312,5 +314,50 @@ describe("Navbar Grouped Navigation & Feature Route Discovery (#2024)", () => {
     expect(within(mobileNav).getByText("Knowledge Graph")).toBeInTheDocument();
     expect(within(mobileNav).getByText("Action Items")).toBeInTheDocument();
     expect(within(mobileNav).getByText("Automation Rules")).toBeInTheDocument();
+  });
+
+  it("renders an accessible theme toggle in the desktop navbar", () => {
+    renderNavbar("admin");
+
+    const themeGroup = screen.getByRole("group", { name: /theme selection/i });
+    expect(
+      within(themeGroup).getByRole("button", {
+        name: /switch to light theme/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(themeGroup).getByRole("button", { name: /switch to dark theme/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(themeGroup).getByRole("button", {
+        name: /switch to system color scheme/i,
+      }),
+    ).toBeInTheDocument();
+
+    mockThemeContext.setThemeMode.mockClear();
+    fireEvent.click(
+      within(themeGroup).getByRole("button", { name: /switch to dark theme/i }),
+    );
+    expect(mockThemeContext.setThemeMode).toHaveBeenCalledWith("dark");
+  });
+
+  it("exposes the theme toggle inside the mobile drawer", () => {
+    renderNavbar("admin");
+
+    fireEvent.click(screen.getByRole("button", { name: /open menu/i }));
+
+    const mobileNav = screen.getByRole("navigation", {
+      name: /mobile navigation menu/i,
+    });
+
+    expect(within(mobileNav).getByText("Theme")).toBeInTheDocument();
+    expect(
+      within(mobileNav).getByRole("button", { name: /switch to dark theme/i }),
+    ).toBeInTheDocument();
+    expect(
+      within(mobileNav).getByRole("button", {
+        name: /switch to system color scheme/i,
+      }),
+    ).toBeInTheDocument();
   });
 });

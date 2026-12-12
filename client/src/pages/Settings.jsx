@@ -114,7 +114,7 @@ const Settings = () => {
   const prefsSaveChainRef = useRef(Promise.resolve());
   const latestIntentRef = useRef({});
 
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setThemeMode } = useTheme();
 
   // Fetch calendar connection status
   useEffect(() => {
@@ -264,7 +264,7 @@ const Settings = () => {
 
   const handleThemeChange = (newTheme) => {
     if (newTheme !== theme) {
-      toggleTheme();
+      setThemeMode(newTheme);
     }
   };
 
@@ -560,6 +560,7 @@ const Settings = () => {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleThemeChange("light")}
+                    aria-pressed={appearancePrefs.theme === "light"}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       appearancePrefs.theme === "light"
                         ? "bg-blue-600 text-white"
@@ -570,6 +571,7 @@ const Settings = () => {
                   </button>
                   <button
                     onClick={() => handleThemeChange("dark")}
+                    aria-pressed={appearancePrefs.theme === "dark"}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       appearancePrefs.theme === "dark"
                         ? "bg-blue-600 text-white"
@@ -577,6 +579,17 @@ const Settings = () => {
                     }`}
                   >
                     Dark
+                  </button>
+                  <button
+                    onClick={() => handleThemeChange("system")}
+                    aria-pressed={appearancePrefs.theme === "system"}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                      appearancePrefs.theme === "system"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    System
                   </button>
                 </div>
               </div>

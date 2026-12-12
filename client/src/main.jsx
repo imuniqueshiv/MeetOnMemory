@@ -24,16 +24,6 @@ import {
 // Initialize and apply stored cookie consent preferences on application boot
 applyCookiePreferences(getCookiePreferences());
 
-// Prevent FOUC by applying theme class before render
-const savedTheme = localStorage.getItem("theme");
-const systemPrefersDark = window.matchMedia(
-  "(prefers-color-scheme: dark)",
-).matches;
-const initialTheme = savedTheme || (systemPrefersDark ? "dark" : "light");
-if (initialTheme === "dark") {
-  document.documentElement.classList.add("dark");
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
