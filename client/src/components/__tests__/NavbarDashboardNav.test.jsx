@@ -63,6 +63,7 @@ describe("Navbar Dashboard Navigation Visibility (#1127)", () => {
     const mockThemeContext = {
       theme: "light",
       toggleTheme: vi.fn(),
+      setThemeMode: vi.fn(),
       setTheme: vi.fn(),
       mounted: true,
     };

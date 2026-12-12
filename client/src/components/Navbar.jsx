@@ -10,7 +10,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import AppContent from "../context/AppContent";
 import { useRBAC } from "../hooks/useRBAC.js";
-import useTheme from "../context/useTheme.jsx";
 import usePreferences from "../context/usePreferences.jsx";
 import { formatDateWithPreference } from "../utils/dateFormat.js";
 import { toast } from "react-toastify";
@@ -19,6 +18,7 @@ import { validateRedirect } from "../utils/validateRedirect.js";
 import { io } from "socket.io-client";
 import { createClerkSocketOptions } from "../services/apiClient.js";
 import LanguageSwitcher from "./LanguageSwitcher.jsx";
+import ThemeToggle from "./ThemeToggle.jsx";
 import BrandLogo from "./branding/BrandLogo.jsx";
 import PwaInstallButton from "./pwa/PwaInstallButton.jsx";
 import { useUser } from "@clerk/clerk-react";
@@ -42,8 +42,6 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Moon,
-  Sun,
   Plus,
   Compass,
   Check,
@@ -129,7 +127,6 @@ const Navbar = () => {
   const { backendUrl, userData, setUserData, setIsLoggedin } =
     useContext(AppContent);
   const { hasPermission } = useRBAC();
-  const { theme, toggleTheme, mounted } = useTheme();
   const { dateFormat } = usePreferences();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -991,24 +988,8 @@ const Navbar = () => {
             {/* Language Switcher */}
             <LanguageSwitcher />
 
-            {/* Theme Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              aria-label={
-                mounted
-                  ? theme === "light"
-                    ? t("navbar.switchToDark")
-                    : t("navbar.switchToLight")
-                  : t("navbar.toggleTheme")
-              }
-            >
-              {mounted && theme === "light" ? (
-                <Moon className="w-5 h-5" />
-              ) : (
-                <Sun className="w-5 h-5" />
-              )}
-            </button>
+            {/* Theme Toggle */}
+            <ThemeToggle showLabel={false} className="hidden sm:inline-flex" />
 
             {userData ? (
               <>
@@ -1465,6 +1446,14 @@ const Navbar = () => {
             className="px-4 py-5 flex flex-col gap-1.5 min-h-full"
             aria-label="Mobile navigation"
           >
+            {/* Theme Selection — available on every screen size */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 mb-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-100/60 dark:border-gray-700">
+              <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                {t("navbar.theme")}
+              </span>
+              <ThemeToggle />
+            </div>
+
             {userData ? (
               /* Logged In Mobile Nav List */
               <>

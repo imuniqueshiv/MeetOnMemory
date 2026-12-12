@@ -8,9 +8,18 @@ import React, {
 
 const ThemeContext = createContext(undefined);
 
+const THEME_MODES = ["light", "dark", "system"];
+
+const normalizeThemeMode = (mode) =>
+  THEME_MODES.includes(mode) ? mode : "system";
+
 const getStoredThemeMode = () => {
   if (typeof window === "undefined") return "system";
-  return localStorage.getItem("theme") || "system";
+  try {
+    return normalizeThemeMode(localStorage.getItem("theme"));
+  } catch {
+    return "system";
+  }
 };
 
 const getSystemPreference = () => {
@@ -18,6 +27,13 @@ const getSystemPreference = () => {
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
+};
+
+const applyThemeToDocument = (actualTheme) => {
+  if (typeof document === "undefined") return;
+  const isDark = actualTheme === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
 };
 
 export const ThemeProvider = ({ children }) => {
@@ -31,21 +47,14 @@ export const ThemeProvider = ({ children }) => {
   // Synchronize document dark class and system listener
   useEffect(() => {
     setMounted(true);
-    const applyTheme = (mode) => {
-      const actualTheme = mode === "system" ? getSystemPreference() : mode;
-      setResolvedTheme(actualTheme);
-      if (typeof document !== "undefined") {
-        document.documentElement.classList.toggle(
-          "dark",
-          actualTheme === "dark",
-        );
-      }
-    };
+    const mode = normalizeThemeMode(themeMode);
+    const actualTheme = mode === "system" ? getSystemPreference() : mode;
 
-    applyTheme(themeMode);
+    setResolvedTheme(actualTheme);
+    applyThemeToDocument(actualTheme);
 
     if (
-      themeMode === "system" &&
+      mode === "system" &&
       typeof window !== "undefined" &&
       window.matchMedia
     ) {
@@ -53,10 +62,7 @@ export const ThemeProvider = ({ children }) => {
       const handleChange = (e) => {
         const newSystemTheme = e.matches ? "dark" : "light";
         setResolvedTheme(newSystemTheme);
-        document.documentElement.classList.toggle(
-          "dark",
-          newSystemTheme === "dark",
-        );
+        applyThemeToDocument(newSystemTheme);
       };
 
       if (mediaQuery.addEventListener) {
@@ -67,11 +73,16 @@ export const ThemeProvider = ({ children }) => {
   }, [themeMode]);
 
   const setThemeMode = useCallback((mode) => {
-    setThemeModeState(mode);
-    if (mode === "system") {
-      localStorage.removeItem("theme");
-    } else {
-      localStorage.setItem("theme", mode);
+    const nextMode = normalizeThemeMode(mode);
+    setThemeModeState(nextMode);
+    try {
+      if (nextMode === "system") {
+        localStorage.removeItem("theme");
+      } else {
+        localStorage.setItem("theme", nextMode);
+      }
+    } catch {
+      // Ignore storage failures (private mode / disabled storage).
     }
   }, []);
 
