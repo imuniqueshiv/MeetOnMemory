@@ -39,6 +39,7 @@ import {
   Users,
   CheckSquare,
   Activity,
+  BatteryCharging,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -626,6 +627,12 @@ const Navbar = () => {
             label: t("navbar.meetingHealth"),
             href: "/meeting-health",
             icon: HeartPulse,
+            permission: { resource: "reports", action: "view" },
+          },
+          {
+            label: t("navbar.meetingEnergy"),
+            href: "/energy",
+            icon: BatteryCharging,
             permission: { resource: "reports", action: "view" },
           },
           {

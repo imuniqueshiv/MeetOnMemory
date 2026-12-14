@@ -220,6 +220,9 @@
       "name": "Meeting Cost"
     },
     {
+      "name": "Meeting Energy"
+    },
+    {
       "name": "Meeting Goals"
     },
     {
@@ -16433,6 +16436,25 @@
       "get": {
         "tags": ["Meeting Health"],
         "summary": "GET /api/meeting-health/{meetingId}",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/meeting-energy/forecast": {
+      "get": {
+        "tags": ["Meeting Energy"],
+        "summary": "GET /api/meeting-energy/forecast",
         "security": [
           {
             "bearerAuth": []

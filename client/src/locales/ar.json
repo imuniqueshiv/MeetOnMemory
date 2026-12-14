@@ -27,7 +27,8 @@
     "switchToLight": "التبديل إلى الوضع الفاتح",
     "toggleTheme": "تبديل المظهر",
     "openMenu": "فتح القائمة",
-    "closeMenu": "إغلاق القائمة"
+    "closeMenu": "إغلاق القائمة",
+    "meetingEnergy": "متنبئ طاقة الاجتماعات"
   },
   "dashboard": {
     "welcomeBack": "مرحباً بك مجدداً،",
