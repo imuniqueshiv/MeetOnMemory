@@ -140,6 +140,7 @@ const MeetingAnalytics = () => {
 
           if (data.status === "completed") {
             setAnalytics(data);
+            setError(null);
             setAnalyzing(false);
             toast.success("Analysis completed!");
             return true;
