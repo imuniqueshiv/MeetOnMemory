@@ -1,5 +1,8 @@
 {
   "type": "module",
+  "prettier": {
+    "endOfLine": "auto"
+  },
   "scripts": {
     "format:check": "prettier . --check",
     "format:check:changed": "node scripts/validate-format-changed.mjs",
