@@ -2,12 +2,14 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "react-toastify";
 import PolicyCompliance from "../PolicyCompliance.jsx";
 import { policyComplianceApi } from "../../services";
 
 vi.mock("../../services", () => ({
   policyComplianceApi: {
     getFlags: vi.fn(),
+    getRetryWorkerHealth: vi.fn(),
     updateFlagStatus: vi.fn(),
     getDecisionCompliance: vi.fn(),
     getPolicyRelatedDecisions: vi.fn(),
@@ -25,7 +27,21 @@ vi.mock("react-toastify", () => ({
 }));
 
 describe("PolicyCompliance evidence and durable links", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    policyComplianceApi.getRetryWorkerHealth.mockResolvedValue({
+      data: {
+        success: true,
+        policyComplianceRetry: {
+          queue: "policy-compliance-retry-queue",
+          degraded: false,
+          workerRunning: true,
+          reason: null,
+          message: "Policy compliance re-evaluation is available.",
+        },
+      },
+    });
+  });
 
   const flag = {
     _id: "flag-1",
@@ -37,6 +53,20 @@ describe("PolicyCompliance evidence and durable links", () => {
     policyId: { _id: "policy-1", name: "Procurement Policy", version: "2.1" },
     reasoning: "Vendor approval requires procurement review.",
   };
+
+  const unclassifiedFlag = {
+    _id: "flag-unclassified",
+    classification: "unclassified",
+    status: "unresolved",
+    similarityScore: null,
+    policyVersion: "2.1",
+    decisionId: { _id: "decision-2", text: "Vendor contract renewal" },
+    policyId: { _id: "policy-1", name: "Procurement Policy", version: "2.1" },
+    reasoning: "Classification failed; waiting for a background retry.",
+  };
+
+  const degradedMessage =
+    "Policy compliance re-evaluation is temporarily unavailable: the background retry worker is not running.";
 
   it("exports a compliance item and exposes a durable version URL", async () => {
     policyComplianceApi.getFlags.mockResolvedValue({
@@ -101,6 +131,73 @@ describe("PolicyCompliance evidence and durable links", () => {
     );
     expect(
       await screen.findByText(/Procurement Policy · v2.1/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a degraded banner and disables retry when the worker is offline", async () => {
+    policyComplianceApi.getFlags.mockResolvedValue({
+      data: { success: true, flags: [unclassifiedFlag] },
+    });
+    policyComplianceApi.getRetryWorkerHealth.mockResolvedValue({
+      data: {
+        success: true,
+        policyComplianceRetry: {
+          queue: "policy-compliance-retry-queue",
+          degraded: true,
+          workerRunning: false,
+          reason: "worker-not-started",
+          message: degradedMessage,
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <PolicyCompliance />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(
+        /Compliance re-evaluation is temporarily unavailable/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(degradedMessage);
+    expect(
+      await screen.findByRole("button", { name: /Unavailable/i }),
+    ).toBeDisabled();
+  });
+
+  it("surfaces the server explanation when a retry is refused with 503", async () => {
+    policyComplianceApi.getFlags.mockResolvedValue({
+      data: { success: true, flags: [unclassifiedFlag] },
+    });
+    policyComplianceApi.reEvaluate.mockRejectedValue({
+      response: {
+        status: 503,
+        data: { code: "RETRY_WORKER_UNAVAILABLE", message: degradedMessage },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <PolicyCompliance />
+      </MemoryRouter>,
+    );
+
+    // `name: "Retry"` (not a regex) — the "Needs Retry" status tab is a button
+    // whose accessible name also contains the word.
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(degradedMessage),
+    );
+    // The failure flips the page into the degraded state, so the banner and the
+    // disabled action stay consistent with what the server just reported.
+    expect(
+      await screen.findByText(
+        /Compliance re-evaluation is temporarily unavailable/,
+      ),
     ).toBeInTheDocument();
   });
 });

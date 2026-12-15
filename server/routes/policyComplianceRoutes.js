@@ -8,6 +8,7 @@ import {
   getComplianceFlags,
   updateFlagStatus,
   reEvaluateCompliance,
+  getRetryWorkerHealth,
 } from "../controllers/policyComplianceController.js";
 import {
   exportComplianceEvidence,
@@ -40,6 +41,13 @@ router.get(
   exportComplianceEvidence,
 );
 router.get("/flags", requirePermission("policies", "view"), getComplianceFlags);
+// Declared before `/flags/:id`-style routes so the literal is never swallowed
+// by a param pattern (Issue #2652).
+router.get(
+  "/retry-worker-health",
+  requirePermission("policies", "view"),
+  getRetryWorkerHealth,
+);
 router.patch(
   "/flags/:id",
   writeLimiter,

@@ -3,7 +3,10 @@ import PolicyCompliance from "../models/policyComplianceModel.js";
 import Decision from "../models/decisionModel.js";
 import Policy from "../models/policyModel.js";
 import { sendSuccess, sendError } from "../utils/responseHandler.js";
-import { policyComplianceRetryQueue } from "../services/queueService.js";
+import {
+  policyComplianceRetryQueue,
+  getPolicyComplianceRetryHealth,
+} from "../services/queueService.js";
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -199,6 +202,36 @@ export const updateFlagStatus = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────────────────────
+// GET /api/policy-compliance/retry-worker-health
+// Reports whether background compliance re-evaluation can actually run, so the
+// admin UI can show a degraded state instead of an opaque failure (Issue #2652).
+// ─────────────────────────────────────────────────────────────
+export const getRetryWorkerHealth = async (_req, res) => {
+  try {
+    return sendSuccess(res, {
+      policyComplianceRetry: getPolicyComplianceRetryHealth(),
+    });
+  } catch (error) {
+    console.error("getRetryWorkerHealth error:", error);
+    return sendError(res, 500, "Failed to load retry worker health");
+  }
+};
+
+/**
+ * One structured 503 body for every "pipeline is down" path, so the client can
+ * tell a temporary infrastructure outage apart from a validation error.
+ */
+const sendRetryUnavailable = (res, health) =>
+  sendError(res, 503, health.message, {
+    code: "RETRY_WORKER_UNAVAILABLE",
+    degraded: true,
+    reason: health.reason,
+    queue: health.queue,
+    queueActive: health.queueActive,
+    workerRunning: health.workerRunning,
+  });
+
+// ─────────────────────────────────────────────────────────────
 // POST /api/policy-compliance/re-evaluate
 // Queue one failed/unclassified compliance record for a background retry.
 // ─────────────────────────────────────────────────────────────
@@ -227,12 +260,12 @@ export const reEvaluateCompliance = async (req, res) => {
       return sendError(res, 409, "Compliance record is not awaiting retry");
     }
 
-    if (!policyComplianceRetryQueue.isActive) {
-      return sendError(
-        res,
-        503,
-        "Background retry processing is unavailable. Please try again later.",
-      );
+    // Issue #2652: `isActive` only proves Redis is configured, not that a
+    // worker is consuming the queue. Check the worker itself so a retry is
+    // never accepted into a queue nothing will process.
+    const health = getPolicyComplianceRetryHealth();
+    if (health.degraded) {
+      return sendRetryUnavailable(res, health);
     }
 
     const job = await policyComplianceRetryQueue.add("re-evaluate", {
@@ -240,9 +273,15 @@ export const reEvaluateCompliance = async (req, res) => {
       organizationId: organization.toString(),
     });
 
+    if (!job) {
+      // The queue went away between the health check and the enqueue (Redis
+      // dropped, or `add` was refused). Report the same degraded shape.
+      return sendRetryUnavailable(res, getPolicyComplianceRetryHealth());
+    }
+
     return sendSuccess(res, {
       queued: true,
-      jobId: job?.id || null,
+      jobId: job.id || null,
     });
   } catch (error) {
     console.error("reEvaluateCompliance error:", error);

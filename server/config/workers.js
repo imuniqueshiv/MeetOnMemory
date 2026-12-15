@@ -12,6 +12,7 @@ import {
   initEmbeddingReindexWorker,
   initMeetingQuizWorker,
   initTranscriptionWorker,
+  getPolicyComplianceRetryHealth,
 } from "../services/queueService.js";
 import { initWebhookWorker } from "../services/webhookDispatcherService.js";
 import { registerTopicIntelligenceJob } from "../jobs/topicIntelligenceJob.js";
@@ -37,7 +38,11 @@ import { initRedis } from "../services/redisService.js";
  * a handful of milliseconds at boot.
  *
  * @param {import("express").Express} app
- * @returns {Promise<{started: string[], failed: {name: string, error: string}[]}>}
+ * @returns {Promise<{
+ *   started: string[],
+ *   failed: {name: string, error: string}[],
+ *   policyComplianceRetry: ReturnType<typeof getPolicyComplianceRetryHealth>,
+ * }>}
  */
 export async function startWorkers(app) {
   const started = [];
@@ -99,6 +104,17 @@ export async function startWorkers(app) {
     // Module unavailable (optional dependency) — not fatal.
   }
 
+  // Issue #2652: check the retry pipeline at boot as well. A worker that failed
+  // to start used to be invisible until an admin hit an opaque 503 on the
+  // Policy Compliance page; now the reason is in the boot log and in the health
+  // endpoint the page reads.
+  const policyComplianceRetry = getPolicyComplianceRetryHealth();
+  if (policyComplianceRetry.degraded) {
+    console.warn(
+      `⚠️ Policy compliance re-evaluation is degraded (${policyComplianceRetry.reason}): ${policyComplianceRetry.message}`,
+    );
+  }
+
   if (failed.length === 0) {
     console.log(`✅ Background services started (${started.length}).`);
   } else {
@@ -108,5 +124,5 @@ export async function startWorkers(app) {
     );
   }
 
-  return { started, failed };
+  return { started, failed, policyComplianceRetry };
 }

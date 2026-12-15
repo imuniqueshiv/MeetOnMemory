@@ -4,6 +4,7 @@ import Navbar from "../components/Navbar.jsx";
 import { policyComplianceApi } from "../services";
 import { toast } from "react-toastify";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ExternalLink,
@@ -115,6 +116,7 @@ const PolicyCompliance = () => {
   );
   const [actioningId, setActioningId] = useState(null);
   const [retryQueuedIds, setRetryQueuedIds] = useState(() => new Set());
+  const [retryWorker, setRetryWorker] = useState(null);
   const [exportingId, setExportingId] = useState(null);
   const [selectedDecisionId, setSelectedDecisionId] = useState(null);
   const [decisionDetails, setDecisionDetails] = useState(null);
@@ -144,6 +146,27 @@ const PolicyCompliance = () => {
   useEffect(() => {
     fetchFlags(statusTab, classificationTab);
   }, [statusTab, classificationTab, fetchFlags]);
+
+  // Issue #2652: the retry action silently failed with a generic 503 when the
+  // background worker was down. Probe the worker so the page can explain the
+  // degraded state up front instead of only after a failed click.
+  const fetchRetryWorkerHealth = useCallback(async () => {
+    try {
+      const res = await policyComplianceApi.getRetryWorkerHealth();
+      if (res?.data?.success) {
+        setRetryWorker(res.data.policyComplianceRetry || null);
+      }
+    } catch (err) {
+      // An unreachable probe is not an error worth blocking the page over: the
+      // retry attempt itself will surface the authoritative server message.
+      console.error("Error fetching retry worker health:", err);
+      setRetryWorker(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRetryWorkerHealth();
+  }, [fetchRetryWorkerHealth]);
 
   useEffect(() => {
     const policyId = searchParams.get("policyId");
@@ -293,6 +316,25 @@ const PolicyCompliance = () => {
       } else toast.error(res.data?.message || "Failed to queue re-evaluation");
     } catch (err) {
       console.error("Error queueing re-evaluation:", err);
+      const message = err.response?.data?.message;
+      if (err.response?.status === 503) {
+        // The server told us the retry pipeline is down: reflect that in the
+        // page state so the banner and the disabled buttons stay accurate.
+        setRetryWorker((prev) => ({
+          ...(prev || {}),
+          degraded: true,
+          workerRunning: false,
+          reason: err.response?.data?.reason || prev?.reason || null,
+          message:
+            message ||
+            "Policy compliance re-evaluation is temporarily unavailable because the background retry worker is offline.",
+        }));
+        toast.error(
+          message ||
+            "Re-evaluation is temporarily unavailable — the background retry worker is offline. Try again once it recovers.",
+        );
+        return;
+      }
       toast.error("Failed to queue policy re-evaluation");
     }
   };
@@ -336,6 +378,35 @@ const PolicyCompliance = () => {
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {retryWorker?.degraded && (
+          <section
+            role="status"
+            aria-live="polite"
+            className="mb-6 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 p-4"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  Compliance re-evaluation is temporarily unavailable
+                </p>
+                <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                  {retryWorker.message ||
+                    "The background retry worker is not running."}{" "}
+                  You can still review, acknowledge and dismiss flags; queuing a
+                  retry will fail until the worker recovers.
+                </p>
+                <button
+                  onClick={fetchRetryWorkerHealth}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-900 dark:text-amber-200 underline"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Check again
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {deepLinkPolicyId && (
           <section
@@ -560,12 +631,23 @@ const PolicyCompliance = () => {
                     </button>
                     {flag.classification === "unclassified" && (
                       <button
-                        disabled={retryQueuedIds.has(flag._id)}
+                        disabled={
+                          retryWorker?.degraded || retryQueuedIds.has(flag._id)
+                        }
                         onClick={() => handleRetry(flag._id)}
+                        title={
+                          retryWorker?.degraded
+                            ? "Re-evaluation is unavailable while the background retry worker is offline."
+                            : undefined
+                        }
                         className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 disabled:opacity-50"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        {retryQueuedIds.has(flag._id) ? "Queued" : "Retry"}
+                        {retryWorker?.degraded
+                          ? "Unavailable"
+                          : retryQueuedIds.has(flag._id)
+                            ? "Queued"
+                            : "Retry"}
                       </button>
                     )}
                     {flag.status !== "acknowledged" && (

@@ -108,6 +108,12 @@ function getQueue(name) {
 }
 
 /**
+ * Queue that processes user-requested compliance re-evaluations (Issue #2652).
+ * Declared once so the facade, the worker and the health probe cannot drift.
+ */
+export const POLICY_COMPLIANCE_RETRY_QUEUE = "policy-compliance-retry-queue";
+
+/**
  * Builds the thin `{ add, isActive }` facade each queue is exported as.
  *
  * Preserves the previous contract exactly: `add()` resolves to null and warns
@@ -163,7 +169,7 @@ export const recalculateImportanceQueue = createQueueFacade(
 export const memoryLifecycleQueue = createQueueFacade("memory-lifecycle-queue");
 export const recapDeliveryQueue = createQueueFacade("recap-delivery-queue");
 export const policyComplianceRetryQueue = createQueueFacade(
-  "policy-compliance-retry-queue",
+  POLICY_COMPLIANCE_RETRY_QUEUE,
 );
 export const embeddingReindexQueue = createQueueFacade(
   "embedding-reindex-queue",
@@ -364,7 +370,7 @@ export const initMemoryLifecycleWorker = async (app) => {
 
 export const initPolicyComplianceRetryWorker = () =>
   createWorker({
-    name: "policy-compliance-retry-queue",
+    name: POLICY_COMPLIANCE_RETRY_QUEUE,
     label: "Policy Compliance Retry Worker",
     processor: policyComplianceReevaluationJob,
   });
@@ -424,6 +430,65 @@ export const getQueueStatus = () => ({
 });
 
 /**
+ * Health probe for the policy-compliance re-evaluation pipeline (Issue #2652).
+ *
+ * The queue facade's `isActive` only answers "is Redis configured?" — it stays
+ * true when the worker never came up (Redis absent at boot, the worker throwing
+ * during init, or the process shutting down). Callers used it as if it meant
+ * "the pipeline works", so `re-evaluate` either queued a job nothing would ever
+ * process or returned a 503 with no explanation, and the admin UI had nothing
+ * to show. This reports the *worker* instead, so both layers can be honest.
+ *
+ * @returns {{
+ *   queue: string,
+ *   redisConfigured: boolean,
+ *   queueActive: boolean,
+ *   workerRunning: boolean,
+ *   shuttingDown: boolean,
+ *   degraded: boolean,
+ *   reason: "shutting-down"|"redis-unconfigured"|"worker-not-started"|null,
+ *   message: string,
+ *   checkedAt: string,
+ * }}
+ */
+export const getPolicyComplianceRetryHealth = () => {
+  const redis = redisConfigured();
+  const shuttingDown = queueRegistry.isClosing();
+  const workerRunning =
+    !shuttingDown &&
+    queueRegistry.listWorkers().includes(POLICY_COMPLIANCE_RETRY_QUEUE);
+
+  let reason = null;
+  let message = "Policy compliance re-evaluation is available.";
+
+  if (shuttingDown) {
+    reason = "shutting-down";
+    message =
+      "Policy compliance re-evaluation is unavailable while the server is shutting down. Try again once it has restarted.";
+  } else if (!redis) {
+    reason = "redis-unconfigured";
+    message =
+      "Policy compliance re-evaluation is unavailable because the background job queue is not configured.";
+  } else if (!workerRunning) {
+    reason = "worker-not-started";
+    message =
+      "Policy compliance re-evaluation is temporarily unavailable: the background retry worker is not running.";
+  }
+
+  return {
+    queue: POLICY_COMPLIANCE_RETRY_QUEUE,
+    redisConfigured: redis,
+    queueActive: policyComplianceRetryQueue.isActive,
+    workerRunning,
+    shuttingDown,
+    degraded: reason !== null,
+    reason,
+    message,
+    checkedAt: new Date().toISOString(),
+  };
+};
+
+/**
  * Known BullMQ queue names used by this app (Issue #2080 admin jobs board).
  * Includes queues defined in queueRegistry even if not yet lazy-instantiated.
  */
@@ -437,7 +502,7 @@ export const KNOWN_QUEUE_NAMES = Object.freeze([
   "recalculate-importance-queue",
   "memory-lifecycle-queue",
   "recap-delivery-queue",
-  "policy-compliance-retry-queue",
+  POLICY_COMPLIANCE_RETRY_QUEUE,
   "webhook-dispatches",
   "embedding-reindex-queue",
   "meeting-quiz-queue",
