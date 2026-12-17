@@ -80,6 +80,9 @@ const DlpComplianceConsole = lazy(
   () => import("../pages/DlpComplianceConsole.jsx"),
 );
 const Settings = lazy(() => import("../pages/Settings.jsx"));
+const LanguagePreferences = lazy(
+  () => import("../pages/LanguagePreferences.jsx"),
+);
 const RiskRegister = lazy(() => import("../pages/RiskRegister.jsx"));
 const MembershipRequests = lazy(
   () => import("../pages/MembershipRequests.jsx"),
@@ -1025,6 +1028,16 @@ const ProtectedRoutes = (
       element={
         <ProtectedRoute resource="settings" action="self_view">
           <Settings />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/language-preferences"
+      element={
+        <ProtectedRoute resource="settings" action="self_view">
+          <RouteErrorBoundary section="Language Preferences">
+            <LanguagePreferences />
+          </RouteErrorBoundary>
         </ProtectedRoute>
       }
     />

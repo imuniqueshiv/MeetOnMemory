@@ -21,6 +21,7 @@ const LanguagePreferences = () => {
   const [languages, setLanguages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [newGlossary, setNewGlossary] = useState({
     source: "",
@@ -47,8 +48,13 @@ const LanguagePreferences = () => {
       setPreferences(data.preferences || data);
     } catch (err) {
       console.error("Error fetching preferences:", err);
-      setError(err.response?.data?.message || "Failed to load preferences");
-      toast.error("Failed to load preferences");
+      const message =
+        err.response?.data?.message ||
+        (err.message
+          ? `Failed to load preferences: ${err.message}`
+          : "Failed to load preferences. Please try again.");
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -162,6 +168,7 @@ const LanguagePreferences = () => {
   const savePreferences = async () => {
     try {
       setSaving(true);
+      setSaveError(null);
       const { data } = await apiClient.put(
         "/api/translations/preferences",
         preferences,
@@ -170,7 +177,13 @@ const LanguagePreferences = () => {
       toast.success("Preferences saved successfully");
     } catch (err) {
       console.error("Error saving preferences:", err);
-      toast.error("Failed to save preferences");
+      const message =
+        err.response?.data?.message ||
+        (err.message
+          ? `Failed to save preferences: ${err.message}`
+          : "Failed to save preferences. Please try again.");
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -856,15 +869,27 @@ const LanguagePreferences = () => {
         </div>
 
         {/* Save Button */}
-        <div className="flex justify-end">
-          <button
-            onClick={savePreferences}
-            disabled={saving}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors font-medium inline-flex items-center gap-2"
-          >
-            <Save className="w-5 h-5" />
-            {saving ? "Saving..." : "Save Preferences"}
-          </button>
+        <div className="space-y-3">
+          {saveError && (
+            <div
+              role="alert"
+              data-testid="language-preferences-save-error"
+              className="flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 text-sm text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
+          <div className="flex justify-end">
+            <button
+              onClick={savePreferences}
+              disabled={saving}
+              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors font-medium inline-flex items-center gap-2"
+            >
+              <Save className="w-5 h-5" />
+              {saving ? "Saving..." : "Save Preferences"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
