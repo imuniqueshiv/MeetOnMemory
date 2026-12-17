@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
+import { faqs, troubleshootingGuides } from "../constants/helpCenterContent.js";
 import {
   HelpCircle,
   Search,
@@ -13,8 +14,6 @@ import {
   ChevronDown,
   ChevronUp,
   AlertTriangle,
-  Settings,
-  Activity,
 } from "lucide-react";
 
 // Categorized FAQ Data
@@ -23,90 +22,6 @@ const faqCategories = [
   { id: "account", name: "Account & Security", icon: Shield },
   { id: "meetings", name: "Meetings & Transcription", icon: Clock },
   { id: "ai-search", name: "AI & Knowledge Base", icon: Layers },
-];
-
-const faqs = [
-  {
-    category: "getting-started",
-    q: "How do I create or join an organization?",
-    a: "When you first sign up, you will land on the Organization Hub. You can click 'Create Organization' to spin up a new workspace as an Admin, or type in the name of an existing organization to request membership. If the organization is public, you can also browse the catalog and submit an access request.",
-  },
-  {
-    category: "getting-started",
-    q: "Is there a guest role on MeetOnMemory?",
-    a: "Yes! Guest is the default role for users who have just registered and have not completed organization onboarding. Guests can view public organization profiles and browse the public directory to find their community.",
-  },
-  {
-    category: "account",
-    q: "How can I change my password?",
-    a: "Navigate to Settings by clicking your avatar or using the sidebar, then locate the 'Security' section. Click 'Change Password' to trigger the password reset flow.",
-  },
-  {
-    category: "account",
-    q: "How do roles and permissions work?",
-    a: "MeetOnMemory uses a Role-Based Access Control (RBAC) hierarchy: Owner (highest), Admin, Moderator, Member, and Guest (lowest). Permissions are bound to roles. For example, creating meetings requires at least a Moderator role, while managing integrations or billing requires Admin/Owner status.",
-  },
-  {
-    category: "meetings",
-    q: "What audio/video file formats are supported?",
-    a: "We support popular media formats including MP3, MP4, WAV, M4A, AAC, and WEBM. The maximum upload size for standard files is 250MB, which can be extended for enterprise subscriptions.",
-  },
-  {
-    category: "meetings",
-    q: "How long does transcription take?",
-    a: "Transcription and AI summary generation typically take 15-30% of the meeting duration. For example, a 60-minute meeting will be processed, indexed, and summarized within 10-15 minutes.",
-  },
-  {
-    category: "ai-search",
-    q: "What is Memory Consolidation?",
-    a: "Memory Consolidation is the process where Google Gemini AI scans multiple meeting transcripts to build a structured, semantic knowledge graph. It automatically identifies contradictions, updates action items, and connects related business logic to give you a single source of truth.",
-  },
-  {
-    category: "ai-search",
-    q: "How does AI Semantic Search differ from text search?",
-    a: "Traditional search looks for exact keyword matches. Semantic search uses vector embeddings (backed by Pinecone) to understand the *intent* and *context* of your query. Searching for 'who agreed to build the API' will find instances even if the transcript says 'developers accepted the backend tasks'.",
-  },
-];
-
-// Troubleshooting Guides Data
-const troubleshootingGuides = [
-  {
-    title: "Meeting Upload Fails mid-way",
-    problem:
-      "The file upload progress bar stops or shows a network error when uploading meeting recordings.",
-    steps: [
-      "Check your file size: Ensure the file does not exceed the 250MB limit for your plan.",
-      "Check your connection: Large file uploads require a stable internet connection. If you are on VPN or proxy, try disabling it momentarily.",
-      "Convert file format: If you are using a raw format, try converting the video to a compressed MP4 or MP3 audio file to decrease the size and speed up transmission.",
-      "Retry using another browser: Sometimes browser extensions block continuous chunked uploads. Try running in an incognito window.",
-    ],
-    icon: AlertTriangle,
-    severity: "warning",
-  },
-  {
-    title: "Slack Notification Integration is not posting updates",
-    problem:
-      "Meeting alerts or action items are not syncing to your configured Slack channels.",
-    steps: [
-      "Verify Slack Workspace connection: Go to Organization Settings > Integrations, and make sure the Slack workspace is marked as connected.",
-      "Check Channel Permissions: Ensure the MeetOnMemory Bot has been invited to the channel. You can type `/invite @MeetOnMemory` in Slack.",
-      "Re-authorize Slack: If the token expired or you need to reconnect, click 'Disconnect' and then 'Connect Slack' under Organization Settings > Integrations.",
-    ],
-    icon: Settings,
-    severity: "info",
-  },
-  {
-    title: "AI Search returns no results",
-    problem:
-      "When querying the vector knowledge base, you receive a 'No results found' screen.",
-    steps: [
-      "Ensure transcripts are complete: Check if the meetings you uploaded have finished processing and show a 'Completed' status badge.",
-      "Simplify query: Try searching for a broader concept or key names (e.g., 'API integration' instead of a very long sentence).",
-      "Check membership access: Ensure you are logged into the correct organization. You can only search across meetings within your active workspace.",
-    ],
-    icon: Activity,
-    severity: "info",
-  },
 ];
 
 const HelpCenter = () => {
@@ -123,7 +38,10 @@ const HelpCenter = () => {
       const matchesSearch =
         !searchQuery.trim() ||
         faq.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        faq.a.toLowerCase().includes(searchQuery.toLowerCase());
+        faq.a.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (faq.links || []).some((link) =>
+          link.label.toLowerCase().includes(searchQuery.toLowerCase()),
+        );
       return matchesCategory && matchesSearch;
     });
   }, [activeCategory, searchQuery]);
@@ -299,7 +217,25 @@ const HelpCenter = () => {
                           }`}
                         >
                           <div className="px-6 py-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 bg-slate-50/50 dark:bg-slate-800/30">
-                            {faq.a}
+                            <p>{faq.a}</p>
+
+                            {faq.links?.length > 0 && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {faq.links.map((link) => (
+                                  <Link
+                                    key={link.to}
+
+                                    to={link.to}
+
+                                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                                  >
+                                    {link.label}
+
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
