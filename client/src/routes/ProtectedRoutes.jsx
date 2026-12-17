@@ -24,6 +24,7 @@ const CompareMeetings = lazy(() => import("../pages/MeetingComparison.jsx"));
 const CreateMeeting = lazy(() => import("../pages/CreateMeeting.jsx"));
 const MeetingTemplates = lazy(() => import("../pages/MeetingTemplates.jsx"));
 const TemplateLibrary = lazy(() => import("../pages/TemplateLibrary.jsx"));
+const AgendaBuilder = lazy(() => import("../pages/AgendaBuilder.jsx"));
 const UploadMeeting = lazy(() => import("../pages/UploadMeeting.jsx"));
 const Policies = lazy(() => import("../pages/Policies.jsx"));
 const AiSummaryTemplates = lazy(
@@ -709,6 +710,14 @@ const ProtectedRoutes = (
       element={
         <ProtectedRoute resource="meetings" action="view">
           <TemplateLibrary />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/agenda-builder"
+      element={
+        <ProtectedRoute resource="meetings" action="view">
+          <AgendaBuilder />
         </ProtectedRoute>
       }
     />
