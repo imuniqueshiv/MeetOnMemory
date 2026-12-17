@@ -11,7 +11,7 @@ import useApiRequest from "../../hooks/useApiRequest.js";
 import { savedFilterApi } from "../../services";
 import SavedFilterBar from "./SavedFilterBar.jsx";
 import SaveFilterModal from "./SaveFilterModal.jsx";
-import { BookmarkPlus, ListChecks } from "lucide-react";
+import { ArrowUpDown, BookmarkPlus, ListChecks } from "lucide-react";
 import useBulkMeetingActions from "../../hooks/useBulkMeetingActions.js";
 import BulkActionBar from "./BulkActionBar.jsx";
 import { customFieldApi } from "../../api/customFieldApi.js";
@@ -401,7 +401,33 @@ const MeetingRepository = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
-        <div className="flex gap-3 items-center w-full lg:w-auto">
+        <div className="flex flex-wrap gap-3 items-center w-full lg:w-auto">
+          <div className="flex items-center gap-2">
+            <label htmlFor="meeting-sort" className="sr-only">
+              Sort meetings
+            </label>
+            <div className="relative">
+              <ArrowUpDown
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+              />
+              <select
+                id="meeting-sort"
+                data-testid="meeting-sort-select"
+                value={filters.sortBy}
+                onChange={(e) => handleFilterChange("sortBy", e.target.value)}
+                aria-label="Sort meetings"
+                className="appearance-none rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm font-medium text-gray-700 transition-colors hover:border-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-gray-600"
+              >
+                <option value="createdAt-desc">Newest first</option>
+                <option value="createdAt-asc">Oldest first</option>
+                <option value="title-asc">Title A-Z</option>
+                <option value="title-desc">Title Z-A</option>
+                <option value="date-desc">Meeting date (newest)</option>
+                <option value="date-asc">Meeting date (oldest)</option>
+              </select>
+            </div>
+          </div>
           <MeetingFilters
             filters={filters}
             onFilterChange={handleFilterChange}
