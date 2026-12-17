@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
-import { meetingApi } from "../../services";
+import { meetingApi, tagApi } from "../../services";
 import MeetingCard from "./MeetingCard.jsx";
 import MeetingSearch from "./MeetingSearch.jsx";
 import MeetingFilters from "./MeetingFilters.jsx";
@@ -29,8 +29,10 @@ const MeetingRepository = () => {
     status: "all",
     meetingType: "all",
     dateRange: "all",
+    tag: "all",
     sortBy: "createdAt-desc",
   });
+  const [availableTags, setAvailableTags] = useState([]);
 
   const [customFieldDefinitions, setCustomFieldDefinitions] = useState([]);
   const [customFieldFilters, setCustomFieldFilters] = useState({});
@@ -63,9 +65,32 @@ const MeetingRepository = () => {
     fetchSavedFilters();
   }, [fetchSavedFilters]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadTags = async () => {
+      try {
+        const response = await tagApi.getOrgTags();
+        const tags = response.data?.data;
+        if (!cancelled && response.data?.success && Array.isArray(tags)) {
+          setAvailableTags(tags);
+        }
+      } catch (err) {
+        console.warn("Failed to load organization tags", err);
+      }
+    };
+    loadTags();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleApplySavedFilter = (savedFilter) => {
     if (savedFilter.filters) {
-      setFilters(savedFilter.filters);
+      setFilters((prev) => ({
+        ...prev,
+        tag: "all",
+        ...savedFilter.filters,
+      }));
       if (savedFilter.filters.searchQuery !== undefined) {
         setSearchQuery(savedFilter.filters.searchQuery);
       }
@@ -104,6 +129,30 @@ const MeetingRepository = () => {
     loading,
     execute: fetchMeetings,
   } = useApiRequest(loadMeetings, { initialData: [] });
+
+  const tagOptions = React.useMemo(() => {
+    const byName = new Map();
+
+    availableTags.forEach((tag) => {
+      const name = (typeof tag === "string" ? tag : tag?.name || "").trim();
+      if (name && !byName.has(name.toLowerCase())) {
+        byName.set(name.toLowerCase(), { _id: tag?._id || name, name });
+      }
+    });
+
+    (meetings || []).forEach((meeting) => {
+      (meeting.tags || []).forEach((rawTag) => {
+        const name = String(rawTag || "").trim();
+        if (name && !byName.has(name.toLowerCase())) {
+          byName.set(name.toLowerCase(), { _id: name, name });
+        }
+      });
+    });
+
+    return Array.from(byName.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [availableTags, meetings]);
 
   const error = requestError
     ? requestError.response?.data?.message ||
@@ -153,6 +202,7 @@ const MeetingRepository = () => {
       status: "all",
       meetingType: "all",
       dateRange: "all",
+      tag: "all",
       sortBy: "createdAt-desc",
     });
     setCustomFieldFilters({});
@@ -183,6 +233,16 @@ const MeetingRepository = () => {
     if (filters.meetingType !== "all") {
       filtered = filtered.filter(
         (meeting) => meeting.meetingType === filters.meetingType,
+      );
+    }
+
+    // Apply tag filter (case-insensitive)
+    if (filters.tag && filters.tag !== "all") {
+      const selectedTag = String(filters.tag).toLowerCase();
+      filtered = filtered.filter((meeting) =>
+        (meeting.tags || []).some(
+          (tag) => String(tag).toLowerCase() === selectedTag,
+        ),
       );
     }
 
@@ -344,6 +404,7 @@ const MeetingRepository = () => {
       status: "all",
       meetingType: "all",
       dateRange: "all",
+      tag: "all",
       sortBy: "createdAt-desc",
     });
     setSearchQuery("");
@@ -353,6 +414,7 @@ const MeetingRepository = () => {
     filters.status !== "all" ||
     filters.meetingType !== "all" ||
     filters.dateRange !== "all" ||
+    (filters.tag && filters.tag !== "all") ||
     searchQuery.trim() !== "";
 
   if (loading) {
@@ -406,6 +468,7 @@ const MeetingRepository = () => {
             filters={filters}
             onFilterChange={handleFilterChange}
             onClearFilters={handleClearAllFilters}
+            availableTags={tagOptions}
             customFieldDefinitions={customFieldDefinitions}
             customFieldFilters={customFieldFilters}
             onCustomFieldChange={handleCustomFieldFilterChange}
@@ -457,6 +520,11 @@ const MeetingRepository = () => {
           {filters.dateRange !== "all" && (
             <span className="bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 px-3 py-1 rounded-full">
               Date: {filters.dateRange}
+            </span>
+          )}
+          {filters.tag && filters.tag !== "all" && (
+            <span className="bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 px-3 py-1 rounded-full">
+              Tag: {filters.tag}
             </span>
           )}
           <button

@@ -834,7 +834,7 @@ const MeetingDetailsInner = () => {
               <AgendaPacingReport meetingId={meeting._id} />
             </div>
           )}
-          <MeetingMetadata meeting={meeting} />
+          <MeetingMetadata meeting={meeting} canEdit={isOrganizer} />
           <div className="mt-6 mb-6">
             <AttachmentPanel
               meetingId={meeting._id}
