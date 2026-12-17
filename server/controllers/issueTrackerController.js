@@ -1,4 +1,8 @@
 import IssueTrackerIntegration from "../models/issueTrackerIntegrationModel.js";
+import IssueTrackerWebhookDelivery from "../models/issueTrackerWebhookDeliveryModel.js";
+
+const DELIVERY_LOG_LIMIT = 25;
+const MAX_DELIVERY_LOG_LIMIT = 100;
 
 /**
  * Get current issue tracker integration configuration
@@ -172,6 +176,51 @@ export const getSyncStatus = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting issue tracker sync status:", error);
+    res.status(500).json({ success: false, error: "Server error" });
+  }
+};
+
+/**
+ * Get recent incoming webhook deliveries for a provider.
+ * Includes provider-level diagnostics (signature failures / unmatched issues)
+ * alongside deliveries resolved to the caller's organization.
+ */
+export const getWebhookDeliveries = async (req, res) => {
+  try {
+    const { provider } = req.params;
+    const orgId = req.user?.organization;
+
+    if (!["jira", "linear"].includes(provider)) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid provider" });
+    }
+
+    if (!orgId) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Organization context required" });
+    }
+
+    const requestedLimit = Number.parseInt(req.query?.limit, 10);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), MAX_DELIVERY_LOG_LIMIT)
+      : DELIVERY_LOG_LIMIT;
+
+    const deliveries = await IssueTrackerWebhookDelivery.find({
+      provider,
+      $or: [{ organization: orgId }, { organization: null }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      data: deliveries,
+    });
+  } catch (error) {
+    console.error("Error getting issue tracker webhook deliveries:", error);
     res.status(500).json({ success: false, error: "Server error" });
   }
 };

@@ -10,6 +10,7 @@ import {
   Sliders,
   ChevronDown,
   ChevronUp,
+  Activity,
 } from "lucide-react";
 
 const IssueTrackerConfig = ({ provider, title, description, icon }) => {
@@ -44,6 +45,8 @@ const IssueTrackerConfig = ({ provider, title, description, icon }) => {
     syncCount: 0,
     syncLogs: [],
   });
+  const [webhookDeliveries, setWebhookDeliveries] = useState([]);
+  const [deliveriesLoading, setDeliveriesLoading] = useState(false);
 
   const fetchConfig = async () => {
     try {
@@ -80,8 +83,29 @@ const IssueTrackerConfig = ({ provider, title, description, icon }) => {
     }
   };
 
+  const fetchWebhookDeliveries = async () => {
+    try {
+      setDeliveriesLoading(true);
+      const res = await apiClient.get(
+        `/api/issue-tracker/${provider}/webhook-deliveries`,
+      );
+      setWebhookDeliveries(Array.isArray(res.data?.data) ? res.data.data : []);
+    } catch (error) {
+      console.error(`Error fetching ${provider} webhook deliveries:`, error);
+      toast.error(`Failed to load ${title} webhook deliveries`);
+    } finally {
+      setDeliveriesLoading(false);
+    }
+  };
+
+  const refreshStatus = () => {
+    fetchConfig();
+    fetchWebhookDeliveries();
+  };
+
   useEffect(() => {
     fetchConfig();
+    fetchWebhookDeliveries();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider]);
 
@@ -161,6 +185,7 @@ const IssueTrackerConfig = ({ provider, title, description, icon }) => {
         syncCount: 0,
         syncLogs: [],
       });
+      setWebhookDeliveries([]);
     } catch (error) {
       toast.error(`Failed to disconnect from ${title}`);
       console.error(error);
@@ -444,7 +469,7 @@ const IssueTrackerConfig = ({ provider, title, description, icon }) => {
 
                 <button
                   type="button"
-                  onClick={fetchConfig}
+                  onClick={refreshStatus}
                   className="px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                   title="Refresh Status"
                 >
@@ -573,6 +598,107 @@ const IssueTrackerConfig = ({ provider, title, description, icon }) => {
                 )}
               </div>
             )}
+          </div>
+
+          {/* Incoming Webhook Delivery Log */}
+          <div className="space-y-2" data-testid="webhook-delivery-log">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                  Incoming Webhook Delivery Log
+                </h4>
+              </div>
+              <button
+                type="button"
+                data-testid="refresh-webhook-deliveries-button"
+                onClick={fetchWebhookDeliveries}
+                disabled={deliveriesLoading}
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${deliveriesLoading ? "animate-spin" : ""}`}
+                />
+                Refresh Events
+              </button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+              <div className="overflow-x-auto max-h-64 overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700">
+                      <th className="px-3 py-2 font-semibold text-slate-600 dark:text-slate-300">
+                        Type
+                      </th>
+                      <th className="px-3 py-2 font-semibold text-slate-600 dark:text-slate-300">
+                        Status
+                      </th>
+                      <th className="px-3 py-2 font-semibold text-slate-600 dark:text-slate-300">
+                        Error
+                      </th>
+                      <th className="px-3 py-2 font-semibold text-slate-600 dark:text-slate-300">
+                        Timestamp
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {deliveriesLoading ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-3 py-6 text-center text-slate-400"
+                        >
+                          <Loader2 className="w-4 h-4 animate-spin mx-auto mb-1 text-indigo-500" />
+                          Loading webhook deliveries...
+                        </td>
+                      </tr>
+                    ) : webhookDeliveries.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-3 py-6 text-center text-slate-400 dark:text-slate-500"
+                        >
+                          No webhook delivery events recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      webhookDeliveries.map((delivery, index) => (
+                        <tr
+                          key={delivery._id || index}
+                          className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
+                        >
+                          <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300 break-all">
+                            {delivery.type || "webhook"}
+                          </td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                delivery.status === "error"
+                                  ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                                  : delivery.status === "ignored"
+                                    ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                                    : "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
+                              }`}
+                            >
+                              {delivery.status || "success"}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400 max-w-xs break-words">
+                            {delivery.error || "—"}
+                          </td>
+                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {delivery.createdAt
+                              ? new Date(delivery.createdAt).toLocaleString()
+                              : "Just now"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
