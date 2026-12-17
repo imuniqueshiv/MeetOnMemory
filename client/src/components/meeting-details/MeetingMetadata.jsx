@@ -1,11 +1,24 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { format } from "date-fns";
 import CustomFieldsEditor from "../meetings/CustomFieldsEditor";
 import VenueMapPreview from "../meetings/VenueMapPreview";
+import TagAutocomplete from "../meetings/TagAutocomplete";
 import { customFieldApi } from "../../api/customFieldApi";
+import { meetingApi } from "../../services";
 import { toast } from "react-toastify";
 
-const MeetingMetadata = ({ meeting }) => {
+const MeetingMetadata = ({ meeting, canEdit = false }) => {
+  const [tags, setTags] = useState(meeting?.tags || []);
+  const [draftTags, setDraftTags] = useState(meeting?.tags || []);
+  const [isEditingTags, setIsEditingTags] = useState(false);
+  const [isSavingTags, setIsSavingTags] = useState(false);
+
+  useEffect(() => {
+    const nextTags = meeting?.tags || [];
+    setTags(nextTags);
+    setDraftTags(nextTags);
+  }, [meeting?._id, meeting?.tags]);
+
   if (!meeting) return null;
 
   const formatDate = (dateString) => {
@@ -190,7 +203,30 @@ const MeetingMetadata = ({ meeting }) => {
       : []),
   ];
 
-  const tags = meeting.tags || [];
+  const handleSaveTags = async () => {
+    try {
+      setIsSavingTags(true);
+      const response = await meetingApi.updateMeeting(meeting._id, {
+        tags: draftTags,
+      });
+      if (response.data?.success) {
+        setTags(draftTags);
+        setIsEditingTags(false);
+        toast.success("Tags updated successfully");
+      } else {
+        toast.error(response.data?.message || "Failed to update tags");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update tags");
+    } finally {
+      setIsSavingTags(false);
+    }
+  };
+
+  const handleCancelTagEdit = () => {
+    setDraftTags(tags);
+    setIsEditingTags(false);
+  };
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
@@ -237,21 +273,65 @@ const MeetingMetadata = ({ meeting }) => {
         </div>
       )}
 
-      {tags.length > 0 && (
+      {(tags.length > 0 || canEdit) && (
         <div className="mt-4 pt-4 border-t border-gray-200">
-          <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">
-            Tags
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {tags.map((tag, index) => (
-              <span
-                key={index}
-                className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full"
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-gray-500 uppercase tracking-wide">
+              Tags
+            </p>
+            {canEdit && !isEditingTags && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftTags(tags);
+                  setIsEditingTags(true);
+                }}
+                className="text-xs font-medium text-blue-600 hover:text-blue-700"
               >
-                {tag}
-              </span>
-            ))}
+                {tags.length > 0 ? "Edit tags" : "Add tags"}
+              </button>
+            )}
           </div>
+
+          {isEditingTags ? (
+            <div className="space-y-3">
+              <TagAutocomplete
+                selectedTags={draftTags}
+                setSelectedTags={setDraftTags}
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveTags}
+                  disabled={isSavingTags}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isSavingTags ? "Saving..." : "Save tags"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelTagEdit}
+                  disabled={isSavingTags}
+                  className="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : tags.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag, index) => (
+                <span
+                  key={index}
+                  className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">No tags added yet.</p>
+          )}
         </div>
       )}
 

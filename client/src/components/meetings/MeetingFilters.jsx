@@ -5,6 +5,7 @@ const MeetingFilters = ({
   filters,
   onFilterChange,
   onClearFilters,
+  availableTags = [],
   customFieldDefinitions = [],
   customFieldFilters = {},
   onCustomFieldChange,
@@ -44,6 +45,21 @@ const MeetingFilters = ({
         { value: "year", label: "Last Year" },
       ],
     },
+    ...(availableTags.length > 0
+      ? [
+          {
+            key: "tag",
+            label: "Tag",
+            options: [
+              { value: "all", label: "All Tags" },
+              ...availableTags.map((tag) => ({
+                value: tag.name,
+                label: tag.name,
+              })),
+            ],
+          },
+        ]
+      : []),
     {
       key: "sortBy",
       label: "Sort By",
@@ -66,12 +82,14 @@ const MeetingFilters = ({
     filters.status !== "all" ||
     filters.meetingType !== "all" ||
     filters.dateRange !== "all" ||
+    (filters.tag && filters.tag !== "all") ||
     filters.sortBy !== "createdAt-desc" ||
     activeCustomFieldCount > 0;
 
   const totalActiveFilters =
-    Object.values(filters).filter((v) => v !== "all" && v !== "createdAt-desc")
-      .length + activeCustomFieldCount;
+    Object.values(filters).filter(
+      (v) => v !== "all" && v !== "createdAt-desc" && v !== undefined,
+    ).length + activeCustomFieldCount;
 
   return (
     <div className="relative">
