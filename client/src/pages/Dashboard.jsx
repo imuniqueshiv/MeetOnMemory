@@ -16,6 +16,7 @@ import {
   ArrowRight,
   CalendarRange,
   TrendingUp,
+  ClipboardList,
 } from "lucide-react";
 import Navbar from "../components/Navbar.jsx";
 import TopContributorsWidget from "../components/organization/TopContributorsWidget";
@@ -52,6 +53,7 @@ const ROUTE_MAP = {
   "ai-notes-dashboard": "/ai-notes-dashboard",
   leaderboard: "/leaderboard",
   "meeting-series": "/meeting-series",
+  "agenda-builder": "/agenda-builder",
 };
 
 /* ─── Dashboard ───────────────────────────────────────────────────────────── */
@@ -118,6 +120,20 @@ const Dashboard = () => {
       tagColor:
         "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-100 dark:border-teal-800",
       accentRing: "group-hover:ring-teal-100 dark:group-hover:ring-teal-900/40",
+    },
+    {
+      id: "agenda-builder",
+      icon: ClipboardList,
+      title: "Agenda Builder",
+      description:
+        "Plan structured agendas with templates, prep checklists, action items, and effectiveness scoring.",
+      iconBg: "bg-indigo-50 dark:bg-indigo-900/30",
+      iconColor: "text-indigo-600 dark:text-indigo-400",
+      tag: "Planning",
+      tagColor:
+        "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border-indigo-100 dark:border-indigo-800",
+      accentRing:
+        "group-hover:ring-indigo-100 dark:group-hover:ring-indigo-900/40",
     },
     {
       id: "summaries",

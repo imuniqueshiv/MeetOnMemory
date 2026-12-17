@@ -77,6 +77,7 @@ import {
   Lightbulb,
   Presentation,
   Brain,
+  ClipboardList,
 } from "lucide-react";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -484,6 +485,12 @@ const Navbar = () => {
             label: t("navbar.meetingTemplates"),
             href: "/meeting-templates",
             icon: GitMerge,
+            permission: { resource: "meetings", action: "view" },
+          },
+          {
+            label: t("navbar.agendaBuilder"),
+            href: "/agenda-builder",
+            icon: ClipboardList,
             permission: { resource: "meetings", action: "view" },
           },
           {
