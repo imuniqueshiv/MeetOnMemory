@@ -25,6 +25,8 @@ export const policyComplianceApi = {
     ),
   updateFlagStatus: (flagId, status) =>
     apiClient.patch(`/api/policy-compliance/flags/${flagId}`, { status }),
+  getRetryWorkerHealth: () =>
+    apiClient.get("/api/policy-compliance/retry-worker-health"),
   reEvaluate: (flagId) =>
     apiClient.post("/api/policy-compliance/re-evaluate", { flagId }),
 };
