@@ -78,7 +78,7 @@ MeetOnMemory uses a GitHub Actions bot to manage issue claims, assignment timers
 
 | Rule                               | Current behavior                             |
 | ---------------------------------- | -------------------------------------------- |
-| Maximum active claims              | **5** (a 6th claim is rejected)              |
+| Maximum active claims              | **10** (an 11th claim is rejected)            |
 | Issue assignment window (`/claim`) | **24 hours** of inactivity before expiration |
 | Author-priority window             | **24 hours** for contributor-opened issues   |
 | Inactivity reminders (`/claim`)    | **6h**, **12h**, **18h** after last activity |
@@ -115,9 +115,9 @@ The issue is released for other contributors.
 
 #### Maximum active claims
 
-- You may have up to **5 open assigned issues** at the same time.
-- Your **5th** active claim is allowed.
-- A **6th** active claim is **rejected** — complete or `/unclaim` one of your current issues first.
+- You may have up to **10 open assigned issues** at the same time.
+- Your **10th** active claim is allowed.
+- An **11th** active claim is **rejected** — complete or `/unclaim` one of your current issues first.
 - Repository **owners, maintainers, and collaborators** are not subject to this limit.
 
 #### Other claim restrictions
@@ -274,7 +274,7 @@ When you open or update a PR, the bot posts or updates a **PR Review Checklist**
 - Leave progress comments or open a (draft) PR to keep your claim active.
 - Respond to bot check-in reminders at 6h, 12h, and 18h.
 - Use `/unclaim` if you cannot continue.
-- Do not exceed **5** active assigned issues at once.
+- Do not exceed **10** active assigned issues at once.
 
 #### When you open a PR
 
@@ -568,7 +568,7 @@ git merge upstream/main
 ```
 
 **Q: How many issues can I claim at once?**
-Up to **5** active assigned issues. Use `/unclaim` to release one before claiming another if you are at the limit.
+Up to **10** active assigned issues. Use `/unclaim` to release one before claiming another if you are at the limit.
 
 **Q: What happens if I don't update my claimed issue?**
 After **6h**, **12h**, and **18h** of inactivity the bot sends reminders. After **24 hours** without qualifying activity, the claim expires and the issue is released. Opening a linked PR or commenting on the issue resets the timer.

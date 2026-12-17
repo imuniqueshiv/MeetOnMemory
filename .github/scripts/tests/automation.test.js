@@ -131,9 +131,9 @@ function createGithub(issueFactory) {
       if (args.assignee) {
         return new Array(
           args.assignee === "busy-user"
-            ? 5
+            ? 10
             : args.assignee === "four-user"
-              ? 4
+              ? 9
               : 1,
         )
           .fill(0)
@@ -232,7 +232,7 @@ test("claim: already assigned", async () => {
   );
 });
 
-test("claim: max 5 active issues", async () => {
+test("claim: max 10 active issues", async () => {
   process.env.GITHUB_REPOSITORY = "org/repo";
   const github = createGithub(issueFactory);
   const context = baseContext();
@@ -244,11 +244,11 @@ test("claim: max 5 active issues", async () => {
   };
   await processClaim({ github, context, core: createCore() });
   assert.ok(
-    github.state.comments.some((c) => c.body.includes("limit is **5**")),
+    github.state.comments.some((c) => c.body.includes("limit is **10**")),
   );
 });
 
-test("claim: allows fifth claim when four active", async () => {
+test("claim: allows tenth claim when nine active", async () => {
   process.env.GITHUB_REPOSITORY = "org/repo";
   const github = createGithub(issueFactory);
   const context = baseContext();
@@ -261,7 +261,7 @@ test("claim: allows fifth claim when four active", async () => {
   await processClaim({ github, context, core: createCore() });
   assert.equal(github.state.assignees[10], "four-user");
   assert.equal(
-    github.state.comments.filter((c) => c.body.includes("limit is **5**"))
+    github.state.comments.filter((c) => c.body.includes("limit is **10**"))
       .length,
     0,
   );
