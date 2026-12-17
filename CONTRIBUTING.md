@@ -374,6 +374,16 @@ git commit -m "refactor: simplify meeting controller"
 
 Prefixes: `feat`, `fix`, `docs`, `refactor`, `style`, `test`, `chore`
 
+### Docs vs Routes Checklist
+
+When changing Help Center content, authentication copy, or role/permission descriptions, verify the docs against the codebase before committing:
+
+- **Authentication:** Clerk is the only auth provider. Never add password-reset or local-login instructions; link to `/settings` (Security → Manage account security) or the Clerk sign-in page instead.
+- **Roles and permissions:** Compare role copy with `server/utils/rbacPermissions.js` and the route middleware in `server/routes/`. Mention every role in the hierarchy (`owner`, `admin`, `moderator`, `member`, `viewer`, `guest`) accurately.
+- **Links:** Confirm every link target exists in `client/src/routes/ProtectedRoutes.jsx` or `client/src/routes/PublicRoutes.jsx`, and that protected links use the right permission where relevant.
+- **Product behavior:** Check upload limits/formats, feature names, and workflows against the server/client code rather than marketing copy or old issues.
+- **Tests:** Run `client/src/pages/__tests__/HelpCenterAccuracy.test.jsx` (and `npm run test:related --prefix client`) after updating FAQ content or links.
+
 ---
 
 ## 🧪 Validation
