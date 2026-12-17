@@ -78,6 +78,11 @@ const recordingSessionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    // Issue #2247 — consent audit snapshot for the recording session
+    consent: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

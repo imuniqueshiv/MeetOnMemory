@@ -180,6 +180,36 @@ const meetingSchema = new mongoose.Schema(
       enum: ["upload", "live"],
       default: "upload",
     },
+    // Issue #2247 — recording consent audit record
+    recordingConsent: {
+      required: { type: Boolean, default: false },
+      policyVersion: { type: String, default: "1.0" },
+      accepted: { type: Boolean, default: false },
+      version: { type: String, default: null },
+      acceptedAt: { type: Date, default: null },
+      acceptedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+      participantsConfirmed: { type: Boolean, default: false },
+      participantConsents: [
+        {
+          user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+          },
+          name: { type: String, default: "" },
+          email: { type: String, default: "" },
+          accepted: { type: Boolean, default: true },
+          acceptedAt: { type: Date, default: null },
+          version: { type: String, default: "" },
+        },
+      ],
+      ipAddress: { type: String, default: "" },
+      userAgent: { type: String, default: "" },
+    },
     fileUrl: {
       type: String, // Path or cloud link to uploaded audio/video file
       default: "",

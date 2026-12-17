@@ -11,6 +11,7 @@ import {
   searchVectorStore,
   indexMeeting,
 } from "../utils/embeddingUtils.js";
+import { checkMeetingRecordingConsent } from "../utils/recordingConsent.js";
 import { indexTranscriptChunks } from "../utils/transcriptEmbeddingUtils.js";
 import { getContentDispositionHeader } from "../utils/fileUtils.js";
 import { sendSuccess, sendError } from "../utils/responseHandler.js";
@@ -167,6 +168,18 @@ export const startRecording = async (req, res) => {
       });
     }
 
+    const consentCheck = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+    if (consentCheck.blocked) {
+      return res.status(403).json({
+        success: false,
+        code: "RECORDING_CONSENT_REQUIRED",
+        message: consentCheck.message,
+      });
+    }
+
     // Check if there's already an active recording
     const existingTranscript = await findInProgressTranscript(meetingId);
 
@@ -186,6 +199,7 @@ export const startRecording = async (req, res) => {
       recordingTimestamps: {
         recordingStartedAt: new Date(),
       },
+      recordingConsent: consentCheck.consent || undefined,
     });
 
     await transcript.save();
@@ -204,6 +218,60 @@ export const startRecording = async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message || "Failed to start recording",
+    });
+  }
+};
+
+export const recordRecordingConsent = async (req, res) => {
+  try {
+    const { meetingId } = req.params;
+    const meeting = await Meeting.findById(meetingId);
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        message: "Meeting not found",
+      });
+    }
+
+    if (!assertMeetingAccess(meeting, req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: You don't have access to this meeting",
+      });
+    }
+
+    const result = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+
+    // Persist an explicit decline for audit purposes when no acceptance exists.
+    if (
+      !result.incoming.accepted &&
+      !meeting.recordingConsent &&
+      result.consent
+    ) {
+      meeting.recordingConsent = result.consent;
+      if (typeof meeting.save === "function") {
+        await meeting.save();
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: result.incoming.accepted
+        ? "Recording consent recorded"
+        : "Recording consent declined",
+      consent: meeting.recordingConsent || result.consent,
+      accepted: Boolean(result.incoming.accepted || result.accepted),
+      required: result.policy.requireConsent,
+      blocked: result.blocked,
+    });
+  } catch (error) {
+    console.error("Error recording consent:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to record recording consent",
     });
   }
 };
@@ -393,6 +461,23 @@ export const uploadTranscriptAudio = async (req, res) => {
       });
     }
 
+    const consentCheck = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+    if (consentCheck.blocked) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch {}
+      }
+      return res.status(403).json({
+        success: false,
+        code: "RECORDING_CONSENT_REQUIRED",
+        message: consentCheck.message,
+      });
+    }
+
     // Find active recording transcript
     const transcript = await findInProgressTranscript(meetingId);
 
@@ -474,6 +559,18 @@ export const uploadTranscriptChunk = async (req, res) => {
         success: false,
         message:
           "Organization enforces End-to-End Encryption for all transcripts. Plaintext transcript data is not permitted.",
+      });
+    }
+
+    const consentCheck = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+    if (consentCheck.blocked) {
+      return res.status(403).json({
+        success: false,
+        code: "RECORDING_CONSENT_REQUIRED",
+        message: consentCheck.message,
       });
     }
 
@@ -807,6 +904,18 @@ export const retryTranscription = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Forbidden: You don't have access to this meeting",
+      });
+    }
+
+    const consentCheck = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+    if (consentCheck.blocked) {
+      return res.status(403).json({
+        success: false,
+        code: "RECORDING_CONSENT_REQUIRED",
+        message: consentCheck.message,
       });
     }
 

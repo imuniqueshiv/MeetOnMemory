@@ -220,6 +220,9 @@ export const createMeeting = async (uploaderId, orgId, data) => {
     structuredMoM: null,
     status: "uploaded",
     auditNote: data.auditNote || "",
+    ...(data.recordingConsent
+      ? { recordingConsent: data.recordingConsent }
+      : {}),
   });
 
   try {
@@ -319,6 +322,9 @@ export const uploadAndTranscribeMeeting = async (
     summary: "",
     structuredMoM: null,
     status: "completed",
+    ...(body.recordingConsent
+      ? { recordingConsent: body.recordingConsent }
+      : {}),
   });
 
   scheduleIndexMeeting(meeting);

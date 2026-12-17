@@ -9,6 +9,12 @@ import { meetingApi } from "../../services/meetingApi.js";
 import { notionIntegrationApi } from "../../services/notionIntegrationApi.js";
 import ConfirmModal from "../ConfirmModal.jsx";
 import CloneMeetingModal from "../CloneMeetingModal.jsx";
+import RecordingConsentModal from "../meetings/RecordingConsentModal.jsx";
+import {
+  appendConsentToFormData,
+  isConsentAccepted,
+  toConsentRequestFields,
+} from "../../utils/recordingConsent.js";
 import { usePolling } from "../../hooks/usePolling.js";
 import {
   generateICS,
@@ -76,6 +82,8 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
   // Recording state
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showRecordingConsent, setShowRecordingConsent] = useState(false);
+  const [recordingConsent, setRecordingConsent] = useState(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const recordingIntervalRef = useRef(null);
@@ -207,13 +215,21 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
   };
 
   // Recording handlers
-  const startRecording = async () => {
+  const startRecording = async (consentOverride = null) => {
+    const effectiveConsent = consentOverride || recordingConsent;
+    if (!isConsentAccepted(effectiveConsent)) {
+      // Issue #2247 — require consent before any microphone access.
+      setShowRecordingConsent(true);
+      return;
+    }
+    const consentFields = toConsentRequestFields(effectiveConsent);
+    let stream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
       const { data } = await apiClient.post(
         `/api/meetings/${meeting._id}/recording/start`,
-        {},
+        consentFields,
         { withCredentials: true },
       );
 
@@ -239,6 +255,7 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
           const blob = new Blob(chunksRef.current, { type: "audio/webm" });
           const formData = new FormData();
           formData.append("audio", blob, "audio.webm");
+          appendConsentToFormData(formData, effectiveConsent);
 
           try {
             await apiClient.post(
@@ -255,8 +272,15 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
         }
       }, 10000);
     } catch (error) {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
       console.error("Error starting recording:", error);
-      toast.error(error.message || "Failed to start recording");
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to start recording";
+      toast.error(message);
     }
   };
 
@@ -276,6 +300,7 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
       const blob = new Blob(chunksRef.current, { type: "audio/webm" });
       const formData = new FormData();
       formData.append("audio", blob, "audio.webm");
+      appendConsentToFormData(formData, recordingConsent);
 
       try {
         await apiClient.post(
@@ -352,8 +377,10 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
   const toggleRecording = () => {
     if (isRecording) {
       stopRecording();
+    } else if (!isConsentAccepted(recordingConsent)) {
+      setShowRecordingConsent(true);
     } else {
-      startRecording();
+      startRecording(recordingConsent);
     }
   };
 
@@ -375,6 +402,24 @@ const MeetingActions = ({ meeting, onDelete, onRename }) => {
 
   return (
     <>
+      <RecordingConsentModal
+        open={showRecordingConsent}
+        meetingTitle={meeting.title}
+        participants={meeting.participants || []}
+        actionLabel="Accept & Start Recording"
+        onAccept={(payload) => {
+          setRecordingConsent(payload);
+          setShowRecordingConsent(false);
+          startRecording(payload);
+        }}
+        onDecline={() => {
+          setShowRecordingConsent(false);
+          toast.info(
+            "Recording consent declined. The meeting will not be recorded.",
+          );
+        }}
+        onCancel={() => setShowRecordingConsent(false)}
+      />
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
           <svg

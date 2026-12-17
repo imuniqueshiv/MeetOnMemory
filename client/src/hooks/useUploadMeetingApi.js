@@ -1,5 +1,9 @@
 import { useState, useRef, useCallback } from "react";
 import { meetingApi } from "../services";
+import {
+  appendConsentToFormData,
+  toConsentRequestFields,
+} from "../utils/recordingConsent.js";
 
 const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -25,7 +29,7 @@ const useUploadMeetingApi = () => {
 
   const uploadMeetingResumable = useCallback(
     async (file, title, tags = [], date = "", options = {}) => {
-      const { onSuccess, onError, existingUploadId } = options;
+      const { onSuccess, onError, existingUploadId, consent = null } = options;
 
       if (!file && !existingUploadId) {
         const error = new Error("Please select an audio file first.");
@@ -60,6 +64,7 @@ const useUploadMeetingApi = () => {
           tags.forEach((tag) => formData.append("tags", tag));
         }
         if (date) formData.append("date", date);
+        appendConsentToFormData(formData, consent);
 
         try {
           const res = await meetingApi.uploadMeeting(formData, {
@@ -119,6 +124,7 @@ const useUploadMeetingApi = () => {
             tags,
             date,
             mimeType: file.type,
+            ...toConsentRequestFields(consent),
           });
 
           if (!initRes.data?.success) {
@@ -256,6 +262,7 @@ const useUploadMeetingApi = () => {
         setState((prev) => ({ ...prev, progress: 99 }));
         const completeRes = await meetingApi.completeResumableUpload({
           uploadId,
+          ...toConsentRequestFields(consent),
         });
 
         if (completeRes.data?.success) {

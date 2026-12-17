@@ -10,6 +10,11 @@ import {
   ForbiddenError,
 } from "../utils/errors.js";
 import { sendSuccess } from "../utils/responseHandler.js";
+import {
+  prepareNewMeetingConsent,
+  getOrganizationRecordingConsentPolicy,
+  isConsentRecordAccepted,
+} from "../utils/recordingConsent.js";
 
 const ALLOWED_RECORDING_MIME_TYPES = [
   "audio/mpeg",
@@ -86,6 +91,14 @@ export const initResumableUpload = async (req, res, next) => {
     const userId = req.user.id || req.user._id;
     const orgId = req.user.organization || null;
 
+    // Issue #2247 — capture and validate consent before any media chunks.
+    const { consent } = await prepareNewMeetingConsent({
+      organizationId: orgId,
+      body: req.body,
+      user: req.user,
+      request: req,
+    });
+
     const uploadId = `upload_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 
     const session = await UploadSession.create({
@@ -102,6 +115,7 @@ export const initResumableUpload = async (req, res, next) => {
         tags: Array.isArray(tags) ? tags : tags ? [tags] : [],
         date: date || "",
       },
+      consent,
     });
 
     const chunksDir = getChunksDir(uploadId);
@@ -174,11 +188,13 @@ export const uploadChunk = async (req, res, next) => {
         .status(499)
         .json({ success: false, message: "Client Closed Request" });
     }
-    req.on("aborted", () => {
-      try {
-        fs.unlinkSync(chunkFilePath);
-      } catch (_e) {}
-    });
+    if (typeof req.on === "function") {
+      req.on("aborted", () => {
+        try {
+          fs.unlinkSync(chunkFilePath);
+        } catch (_e) {}
+      });
+    }
 
     // Clean up multer file path if temporary
     if (req.file?.path && fs.existsSync(req.file.path)) {
@@ -302,6 +318,19 @@ export const completeResumableUpload = async (req, res, next) => {
     }
 
     // Call MeetingService uploadAndTranscribeMeeting
+    const policy = await getOrganizationRecordingConsentPolicy(
+      session.organization || orgId,
+    );
+    if (
+      policy.requireConsent &&
+      !isConsentRecordAccepted(session.consent, policy)
+    ) {
+      throw new ForbiddenError(
+        "Recording consent is required by your organization's policy before uploading media.",
+        "RECORDING_CONSENT_REQUIRED",
+      );
+    }
+
     const fakeFileObject = {
       path: assembledFilePath,
       originalname: session.fileName,
@@ -313,6 +342,7 @@ export const completeResumableUpload = async (req, res, next) => {
       title: session.metadata?.title || undefined,
       tags: session.metadata?.tags || undefined,
       date: session.metadata?.date || undefined,
+      recordingConsent: session.consent || undefined,
     };
 
     const { meeting, transcript } =

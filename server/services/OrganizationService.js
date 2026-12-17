@@ -1079,6 +1079,19 @@ export const getOrganizationSettings = async (userId, orgIdOrSlug = null) => {
         updatedAt: null,
         updatedBy: null,
       },
+      recordingPolicy: {
+        requireConsent: Boolean(organization.recordingPolicy?.requireConsent),
+        consentVersion: organization.recordingPolicy?.consentVersion || "1.0",
+        retentionDays:
+          organization.recordingPolicy?.retentionDays !== undefined
+            ? organization.recordingPolicy.retentionDays
+            : 365,
+        retentionNotice:
+          organization.recordingPolicy?.retentionNotice ||
+          "Recordings and transcripts are retained according to your organization's data retention settings.",
+        updatedAt: organization.recordingPolicy?.updatedAt || null,
+        updatedBy: organization.recordingPolicy?.updatedBy || null,
+      },
     },
     userRole,
     canEdit,
@@ -1103,7 +1116,7 @@ export const getOrganizationById = async (idOrSlug, userId) => {
 
   const organization = await Organization.findOne(query)
     .select(
-      "name slug description about website contactEmail industry location logo bannerUrl visibility joinPolicy owner createdAt updatedAt metadata e2eeSettings",
+      "name slug description about website contactEmail industry location logo bannerUrl visibility joinPolicy owner createdAt updatedAt metadata e2eeSettings recordingPolicy",
     )
     .populate("owner", "name email")
     .lean();
@@ -1165,6 +1178,7 @@ export const updateOrganization = async (
     joinPolicy,
     metadata,
     e2eeSettings,
+    recordingPolicy,
   },
 ) => {
   if (!isValidObjectId(id)) {
@@ -1324,6 +1338,49 @@ export const updateOrganization = async (
       updatedAt: new Date(),
       updatedBy: userId,
     };
+  }
+
+  if (recordingPolicy !== undefined && recordingPolicy !== null) {
+    if (typeof recordingPolicy !== "object" || Array.isArray(recordingPolicy)) {
+      throw new ValidationError("Invalid recording policy.");
+    }
+    const nextPolicy = {
+      ...(organization.recordingPolicy?.toObject
+        ? organization.recordingPolicy.toObject()
+        : organization.recordingPolicy || {}),
+    };
+
+    if (recordingPolicy.requireConsent !== undefined) {
+      nextPolicy.requireConsent = Boolean(recordingPolicy.requireConsent);
+    }
+    if (recordingPolicy.consentVersion !== undefined) {
+      const version = String(recordingPolicy.consentVersion).trim();
+      if (!version || version.length > 32) {
+        throw new ValidationError(
+          "Consent version must be between 1 and 32 characters.",
+        );
+      }
+      nextPolicy.consentVersion = version;
+    }
+    if (recordingPolicy.retentionDays !== undefined) {
+      const days = Number(recordingPolicy.retentionDays);
+      if (!Number.isFinite(days) || days < 0 || days > 3650) {
+        throw new ValidationError("Retention days must be between 0 and 3650.");
+      }
+      nextPolicy.retentionDays = days;
+    }
+    if (recordingPolicy.retentionNotice !== undefined) {
+      const notice = String(recordingPolicy.retentionNotice).trim();
+      if (notice.length > 500) {
+        throw new ValidationError(
+          "Retention notice cannot exceed 500 characters.",
+        );
+      }
+      nextPolicy.retentionNotice = notice;
+    }
+    nextPolicy.updatedAt = new Date();
+    nextPolicy.updatedBy = userId;
+    organization.recordingPolicy = nextPolicy;
   }
 
   await organization.save();

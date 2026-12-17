@@ -14,6 +14,13 @@ import {
 import apiClient from "../../services/apiClient";
 import { toast } from "react-toastify";
 import { meetingApi } from "../../services";
+import RecordingConsentModal from "./RecordingConsentModal.jsx";
+import {
+  appendConsentToFormData,
+  isConsentAccepted,
+  isConsentRequiredError,
+  toConsentRequestFields,
+} from "../../utils/recordingConsent.js";
 
 const LOCAL_STORAGE_KEY = "meetonmemory_meeting_recorder_draft";
 
@@ -28,6 +35,7 @@ const MeetingRecorder = ({
   deviceStream = null,
   autoStart = false,
   onDeviceSetupNeeded,
+  consent: consentProp = null,
 }) => {
   const [recordingState, setRecordingState] = useState("idle"); // 'idle' | 'recording' | 'paused' | 'stopped'
   const [error, setError] = useState(null);
@@ -35,6 +43,8 @@ const MeetingRecorder = ({
   const [liveTranscript, setLiveTranscript] = useState("");
   const [hasDraft, setHasDraft] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [localConsent, setLocalConsent] = useState(null);
+  const [showConsentModal, setShowConsentModal] = useState(false);
 
   const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -185,7 +195,7 @@ const MeetingRecorder = ({
   };
 
   // Start Recording
-  const startRecording = async () => {
+  const startRecording = async (consentOverride = null) => {
     try {
       setError(null);
 
@@ -196,6 +206,14 @@ const MeetingRecorder = ({
         return;
       }
 
+      const effectiveConsent = consentOverride || consentProp || localConsent;
+      if (!isConsentAccepted(effectiveConsent)) {
+        // Issue #2247 — no microphone capture before explicit consent.
+        setShowConsentModal(true);
+        return;
+      }
+      const consentFields = toConsentRequestFields(effectiveConsent);
+
       let activeMeetingId = meetingId;
 
       if (!activeMeetingId) {
@@ -204,6 +222,7 @@ const MeetingRecorder = ({
             title: title || "Live Recording " + new Date().toLocaleTimeString(),
             date: date || new Date().toISOString(),
             tags: tags || [],
+            ...consentFields,
           });
           if (res.data && res.data.meeting) {
             activeMeetingId = res.data.meeting._id;
@@ -227,12 +246,22 @@ const MeetingRecorder = ({
           {
             meetingId: activeMeetingId,
             metadata: { userAgent: navigator.userAgent },
+            ...consentFields,
           },
         );
         if (sessionRes.data?.session?._id) {
           recordingSessionIdRef.current = sessionRes.data.session._id;
         }
       } catch (sessErr) {
+        if (isConsentRequiredError(sessErr)) {
+          const message =
+            sessErr.response?.data?.message ||
+            "Recording consent is required before recording can start.";
+          setError(message);
+          toast.error(message);
+          setShowConsentModal(true);
+          return;
+        }
         console.warn(
           "Failed to initialize RecordingSession tracking:",
           sessErr,
@@ -252,6 +281,7 @@ const MeetingRecorder = ({
         if (e.data.size > 0 && activeMeetingIdRef.current) {
           const formData = new FormData();
           formData.append("audio", e.data, "chunk.webm");
+          appendConsentToFormData(formData, effectiveConsent);
           try {
             const res = await apiClient.post(
               `/api/meetings/${activeMeetingIdRef.current}/transcript/chunk`,
@@ -538,6 +568,23 @@ const MeetingRecorder = ({
 
   return (
     <div className="flex flex-col items-center justify-between p-6 bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xl w-full h-full min-h-[460px]">
+      <RecordingConsentModal
+        open={showConsentModal}
+        meetingTitle={title}
+        actionLabel="Accept & Start Recording"
+        onAccept={(payload) => {
+          setLocalConsent(payload);
+          setShowConsentModal(false);
+          startRecording(payload);
+        }}
+        onDecline={() => {
+          setShowConsentModal(false);
+          toast.info(
+            "Recording consent declined. The microphone was not activated.",
+          );
+        }}
+        onCancel={() => setShowConsentModal(false)}
+      />
       <div className="w-full">
         {/* Header & Status */}
         <div className="flex items-center justify-between mb-4">

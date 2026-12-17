@@ -104,6 +104,11 @@ const transcriptSchema = new mongoose.Schema(
       processingStartedAt: { type: Date },
       completedAt: { type: Date },
     },
+    // Issue #2247 — audit snapshot of recording consent at recording start
+    recordingConsent: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     duration: {
       type: Number,
       default: 0,

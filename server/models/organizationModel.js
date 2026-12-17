@@ -158,6 +158,41 @@ const organizationSchema = new mongoose.Schema(
         default: null,
       },
     },
+
+    // Recording consent policy (#2247)
+    recordingPolicy: {
+      requireConsent: {
+        type: Boolean,
+        default: false,
+      },
+      consentVersion: {
+        type: String,
+        default: "1.0",
+        trim: true,
+        maxlength: 32,
+      },
+      retentionDays: {
+        type: Number,
+        default: 365,
+        min: 0,
+        max: 3650,
+      },
+      retentionNotice: {
+        type: String,
+        default:
+          "Recordings and transcripts are retained according to your organization's data retention settings.",
+        maxlength: 500,
+      },
+      updatedAt: {
+        type: Date,
+        default: null,
+      },
+      updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+        default: null,
+      },
+    },
   },
   {
     timestamps: true,

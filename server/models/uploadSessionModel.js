@@ -51,6 +51,11 @@ const uploadSessionSchema = new mongoose.Schema(
       date: { type: String, default: "" },
       tags: { type: [String], default: [] },
     },
+    // Issue #2247 — consent captured when the upload session is initialized
+    consent: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

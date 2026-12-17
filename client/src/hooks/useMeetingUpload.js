@@ -81,6 +81,7 @@ const useMeetingUpload = () => {
     setMeetingId(null);
     uploadMeetingResumable(file, title, tags, date, {
       existingUploadId: options.existingUploadId,
+      consent: options.consent || null,
       onSuccess: (data) => {
         toast.success("Transcription complete!");
         setTranscript(data.transcript || "");

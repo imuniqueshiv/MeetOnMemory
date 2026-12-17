@@ -1,5 +1,6 @@
 import RecordingSession from "../models/RecordingSession.js";
 import Meeting from "../models/meetingModel.js";
+import { checkMeetingRecordingConsent } from "../utils/recordingConsent.js";
 
 /**
  * @desc    Start a new recording session or get existing active session for meeting
@@ -27,6 +28,18 @@ export const startRecordingSession = async (req, res) => {
       });
     }
 
+    const consentCheck = await checkMeetingRecordingConsent({
+      meeting,
+      request: req,
+    });
+    if (consentCheck.blocked) {
+      return res.status(403).json({
+        success: false,
+        code: "RECORDING_CONSENT_REQUIRED",
+        message: consentCheck.message,
+      });
+    }
+
     // Check if an IN_PROGRESS session already exists for this meeting
     let session = await RecordingSession.findOne({
       meeting: meetingId,
@@ -38,6 +51,9 @@ export const startRecordingSession = async (req, res) => {
       if (metadata) {
         session.metadata = { ...session.metadata, ...metadata };
       }
+      if (consentCheck.consent?.accepted) {
+        session.consent = consentCheck.consent;
+      }
       await session.save();
     } else {
       session = await RecordingSession.create({
@@ -48,6 +64,7 @@ export const startRecordingSession = async (req, res) => {
         startedAt: new Date(),
         lastHeartbeatAt: new Date(),
         metadata: metadata || {},
+        consent: consentCheck.consent || null,
       });
     }
 

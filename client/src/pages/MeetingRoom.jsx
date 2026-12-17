@@ -29,7 +29,14 @@ import CollaborativeCanvas from "../components/meeting-room/CollaborativeCanvas.
 import MeetingRoomPlaybookPanel from "../components/meeting-room/MeetingRoomPlaybookPanel.jsx";
 
 import DeviceSetupModal from "../components/meetings/DeviceSetupModal.jsx";
+import RecordingConsentModal from "../components/meetings/RecordingConsentModal.jsx";
 import axios from "../services/apiClient.js";
+import {
+  isConsentAccepted,
+  loadSessionConsent,
+  saveSessionConsent,
+  toConsentRequestFields,
+} from "../utils/recordingConsent.js";
 import FacilitatorDashboard from "./FacilitatorDashboard.jsx";
 import useWebRTC from "../hooks/useWebRTC";
 import useDevicePermission from "../hooks/useDevicePermission";
@@ -164,6 +171,29 @@ const MeetingRoom = () => {
   const [deviceSetupDone, setDeviceSetupDone] = useState(false);
   const permission = useDevicePermission();
 
+  // Recording consent gate (#2247). A room opened with ?recording=true must not
+  // request camera/microphone capture until the user accepts consent.
+  const recordingRequested = useMemo(() => {
+    try {
+      return (
+        new URLSearchParams(window.location.search).get("recording") === "true"
+      );
+    } catch {
+      return false;
+    }
+  }, []);
+  const [recordingConsent, setRecordingConsent] = useState(() =>
+    loadSessionConsent("meeting_recording_consent"),
+  );
+  const [showRecordingConsent, setShowRecordingConsent] = useState(
+    () =>
+      recordingRequested &&
+      !isConsentAccepted(loadSessionConsent("meeting_recording_consent")),
+  );
+  const [recordingConsentDeclined, setRecordingConsentDeclined] =
+    useState(false);
+  const pendingTranscriptionRef = useRef(false);
+
   // WebRTC
   const { socketRef, userVideoRef, streamRef } = useWebRTC(roomId, {
     showCaptions,
@@ -178,6 +208,46 @@ const MeetingRoom = () => {
     socketRef,
     streamRef,
   );
+
+  const handleToggleTranscription = () => {
+    if (!transcriptionEnabled && !isConsentAccepted(recordingConsent)) {
+      pendingTranscriptionRef.current = true;
+      setShowRecordingConsent(true);
+      return;
+    }
+    toggleTranscription();
+  };
+
+  const handleRecordingConsentAccept = (payload) => {
+    saveSessionConsent("meeting_recording_consent", payload);
+    setRecordingConsent(payload);
+    setShowRecordingConsent(false);
+    setRecordingConsentDeclined(false);
+    if (roomId && typeof axios?.post === "function") {
+      axios
+        .post(
+          `/api/meetings/${roomId}/recording/consent`,
+          toConsentRequestFields(payload),
+          { withCredentials: true },
+        )
+        .catch(() => {
+          // Best-effort audit; meeting may not be persisted for ad-hoc rooms.
+        });
+    }
+    if (pendingTranscriptionRef.current) {
+      pendingTranscriptionRef.current = false;
+      toggleTranscription();
+    }
+  };
+
+  const handleRecordingConsentDecline = () => {
+    pendingTranscriptionRef.current = false;
+    setShowRecordingConsent(false);
+    setRecordingConsentDeclined(true);
+    toast.info(
+      "Recording consent declined. Recording and transcription are disabled.",
+    );
+  };
 
   // Reactions
   const { reactions, sendReaction, onCooldown } = useReactions(roomId, socket);
@@ -672,6 +742,10 @@ const MeetingRoom = () => {
   };
 
   const handleJoinWithStream = (stream) => {
+    if (recordingRequested && !isConsentAccepted(recordingConsent)) {
+      setShowRecordingConsent(true);
+      return;
+    }
     // Hand off ownership so Device Setup unmount cleanup does not stop tracks.
     permission.releaseStream();
     setDeviceSetupDone(true);
@@ -679,21 +753,90 @@ const MeetingRoom = () => {
   };
 
   const handleJoinWithout = (mode = "observer") => {
+    if (recordingRequested && !isConsentAccepted(recordingConsent)) {
+      setShowRecordingConsent(true);
+      return;
+    }
     permission.releaseStream();
     setDeviceSetupDone(true);
     joinMeeting(null, { mode });
   };
 
+  const recordingConsentBlocked =
+    recordingRequested && !isConsentAccepted(recordingConsent);
+
   return (
     <div className="min-h-screen flex flex-col bg-gray-900 relative overflow-hidden font-sans">
+      <RecordingConsentModal
+        open={showRecordingConsent}
+        meetingTitle={meeting?.title || "Live meeting"}
+        participants={meeting?.participants || []}
+        actionLabel={
+          recordingRequested
+            ? "Accept & Continue to Setup"
+            : "Accept & Enable Transcription"
+        }
+        onAccept={handleRecordingConsentAccept}
+        onDecline={handleRecordingConsentDecline}
+        onCancel={() => {
+          setShowRecordingConsent(false);
+          if (!isConsentAccepted(recordingConsent)) {
+            setRecordingConsentDeclined(true);
+          }
+        }}
+      />
+
+      {/* ---------- CONSENT DECLINED BLOCK ---------- */}
+      {!joined &&
+        !meetingEnded &&
+        recordingConsentBlocked &&
+        !showRecordingConsent &&
+        recordingConsentDeclined && (
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div
+              role="alert"
+              className="max-w-md w-full rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center shadow-2xl"
+            >
+              <h2 className="text-lg font-bold text-white">
+                Recording consent declined
+              </h2>
+              <p className="text-sm text-slate-400 mt-2">
+                This meeting was opened with recording enabled. Camera,
+                microphone and transcription capture stay disabled until consent
+                is accepted.
+              </p>
+              <div className="mt-5 flex flex-col sm:flex-row gap-2 justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowRecordingConsent(true)}
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+                >
+                  Review consent
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/dashboard")}
+                  className="px-4 py-2.5 rounded-xl border border-slate-600 text-slate-200 hover:bg-slate-800 text-sm font-semibold"
+                >
+                  Back to Dashboard
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       {/* ---------- DEVICE SETUP / INTRO SCREEN ---------- */}
-      {!joined && !meetingEnded && !deviceSetupDone && (
-        <DeviceSetupModal
-          permission={permission}
-          onJoin={handleJoinWithStream}
-          onContinueWithout={handleJoinWithout}
-        />
-      )}
+      {!joined &&
+        !meetingEnded &&
+        !deviceSetupDone &&
+        !recordingConsentBlocked &&
+        !showRecordingConsent && (
+          <DeviceSetupModal
+            permission={permission}
+            onJoin={handleJoinWithStream}
+            onContinueWithout={handleJoinWithout}
+          />
+        )}
 
       {!joined && !meetingEnded && deviceSetupDone && loading && (
         <div className="flex-1 flex flex-col items-center justify-center bg-gray-900">
@@ -732,7 +875,7 @@ const MeetingRoom = () => {
             activePanel={activePanel}
             onTogglePanel={togglePanel}
             transcriptionEnabled={transcriptionEnabled}
-            toggleTranscription={toggleTranscription}
+            toggleTranscription={handleToggleTranscription}
           />
           <ReactionOverlay reactions={reactions} />
 

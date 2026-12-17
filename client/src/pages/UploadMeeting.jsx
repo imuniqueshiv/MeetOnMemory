@@ -30,7 +30,12 @@ import useMeetingUpload from "../hooks/useMeetingUpload";
 import Dropzone from "../components/meetings/Dropzone.jsx";
 import MeetingRecorder from "../components/meetings/MeetingRecorder.jsx";
 import DeviceSetupModal from "../components/meetings/DeviceSetupModal.jsx";
+import RecordingConsentModal from "../components/meetings/RecordingConsentModal.jsx";
 import useDevicePermission from "../hooks/useDevicePermission";
+import {
+  DEFAULT_RECORDING_POLICY,
+  isConsentAccepted,
+} from "../utils/recordingConsent.js";
 import TagAutocomplete from "../components/meetings/TagAutocomplete.jsx";
 import RecordingSessionAnalyticsPanel from "../components/analytics/RecordingSessionAnalyticsPanel.jsx";
 import AiMinutesCard from "../components/meetings/AiMinutesCard.jsx";
@@ -108,6 +113,9 @@ const UploadMeeting = () => {
   const [deviceStream, setDeviceStream] = useState(null);
   const [autoStartRecording, setAutoStartRecording] = useState(false);
   const [bypassDeviceSetup, setBypassDeviceSetup] = useState(false);
+  const [uploadConsent, setUploadConsent] = useState(null);
+  const [recordingConsent, setRecordingConsent] = useState(null);
+  const [consentRequest, setConsentRequest] = useState(null);
   const permission = useDevicePermission();
 
   const stopDeviceStream = () => {
@@ -115,10 +123,73 @@ const UploadMeeting = () => {
     setDeviceStream(null);
   };
 
+  const requestConsent = ({ kind, onAccept, onDecline }) => {
+    setConsentRequest({ kind, onAccept, onDecline });
+  };
+
+  const handleConsentAccept = (payload) => {
+    const pending = consentRequest;
+    setConsentRequest(null);
+    if (!pending) return;
+    if (pending.kind === "record") {
+      setRecordingConsent(payload);
+    } else {
+      setUploadConsent(payload);
+    }
+    pending.onAccept?.(payload);
+  };
+
+  const handleConsentDecline = () => {
+    const pending = consentRequest;
+    setConsentRequest(null);
+    pending?.onDecline?.();
+  };
+
   const openRecordTab = () => {
-    setActiveTab("record");
-    setBypassDeviceSetup(false);
-    setShowDeviceSetup(true);
+    if (isConsentAccepted(recordingConsent)) {
+      setActiveTab("record");
+      setBypassDeviceSetup(false);
+      setShowDeviceSetup(true);
+      return;
+    }
+    requestConsent({
+      kind: "record",
+      onAccept: () => {
+        setActiveTab("record");
+        setBypassDeviceSetup(false);
+        setShowDeviceSetup(true);
+      },
+      onDecline: () => {
+        stopDeviceStream();
+        toast.info(
+          "Recording consent declined. Live recording and media capture are disabled.",
+        );
+      },
+    });
+  };
+
+  const runUpload = (consent, options = {}) => {
+    setProcessingStep(1);
+    handleUpload(title, setTitle, tags, meetingDate, {
+      ...options,
+      consent,
+    });
+  };
+
+  const requestUpload = (options = {}) => {
+    if (isConsentAccepted(uploadConsent)) {
+      runUpload(uploadConsent, options);
+      return;
+    }
+    requestConsent({
+      kind: options.existingUploadId ? "resume" : "upload",
+      onAccept: (payload) => runUpload(payload, options),
+      onDecline: () => {
+        toast.info(
+          "Recording consent declined. Meeting audio will not be uploaded.",
+        );
+      },
+    });
   };
 
   const handleDeviceReady = (stream) => {
@@ -400,14 +471,9 @@ const UploadMeeting = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
-                    setProcessingStep(1);
-                    handleUpload(
-                      rehydratedSession.metadata?.title || title,
-                      setTitle,
-                      rehydratedSession.metadata?.tags || tags,
-                      rehydratedSession.metadata?.date || meetingDate,
-                      { existingUploadId: rehydratedSession.uploadId },
-                    );
+                    requestUpload({
+                      existingUploadId: rehydratedSession.uploadId,
+                    });
                     setRehydratedSession(null);
                   }}
                   className="px-3 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
@@ -472,6 +538,23 @@ const UploadMeeting = () => {
               />
             </div>
           )}
+
+          <RecordingConsentModal
+            open={Boolean(consentRequest)}
+            policy={{
+              ...DEFAULT_RECORDING_POLICY,
+              requireConsent: consentRequest?.kind === "record",
+            }}
+            meetingTitle={title}
+            actionLabel={
+              consentRequest?.kind === "record"
+                ? "Accept & Set Up Recording"
+                : "Accept & Upload"
+            }
+            onAccept={handleConsentAccept}
+            onDecline={handleConsentDecline}
+            onCancel={handleConsentDecline}
+          />
 
           {/* Active Tab Content */}
           {activeTab === "analytics" ? (
@@ -572,6 +655,7 @@ const UploadMeeting = () => {
                         tags={tags}
                         deviceStream={deviceStream}
                         autoStart={autoStartRecording}
+                        consent={recordingConsent}
                         onDeviceSetupNeeded={
                           bypassDeviceSetup
                             ? undefined
@@ -601,10 +685,7 @@ const UploadMeeting = () => {
                     ) : isPaused ? (
                       <button
                         onClick={() => {
-                          setProcessingStep(1);
-                          handleUpload(title, setTitle, tags, meetingDate, {
-                            existingUploadId: uploadId,
-                          });
+                          requestUpload({ existingUploadId: uploadId });
                         }}
                         className="w-full sm:w-auto px-5 py-3 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
@@ -614,10 +695,7 @@ const UploadMeeting = () => {
                     ) : isError ? (
                       <button
                         onClick={() => {
-                          setProcessingStep(1);
-                          handleUpload(title, setTitle, tags, meetingDate, {
-                            existingUploadId: uploadId,
-                          });
+                          requestUpload({ existingUploadId: uploadId });
                         }}
                         className="w-full sm:w-auto px-5 py-3 rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
@@ -627,8 +705,7 @@ const UploadMeeting = () => {
                     ) : (
                       <button
                         onClick={() => {
-                          setProcessingStep(1);
-                          handleUpload(title, setTitle, tags, meetingDate);
+                          requestUpload();
                         }}
                         disabled={!file}
                         className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer ${
