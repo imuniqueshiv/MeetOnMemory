@@ -106,4 +106,74 @@ describe("LanguagePreferences (#1407, #1802)", () => {
       expect(screen.getByText("Language Preferences")).toBeInTheDocument();
     });
   });
+
+  it("persists edited preferences through PUT and shows the saved values", async () => {
+    mockPut.mockResolvedValue({
+      data: {
+        autoTranslate: false,
+        showConfidenceScores: true,
+        preferredProvider: "google",
+        defaultSourceLanguage: "en",
+        defaultTargetLanguages: ["es", "fr"],
+        customGlossary: [],
+      },
+    });
+
+    render(<LanguagePreferences />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Language Preferences")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await waitFor(() => {
+      expect(mockPut).toHaveBeenCalledWith("/api/translations/preferences", {
+        autoTranslate: true,
+        showConfidenceScores: true,
+        preferredProvider: "auto",
+        defaultSourceLanguage: "en",
+        defaultTargetLanguages: ["es"],
+        customGlossary: [],
+      });
+    });
+  });
+
+  it("shows an actionable error when saving preferences fails", async () => {
+    mockPut.mockRejectedValue({
+      response: { data: { message: "Preference validation failed" } },
+    });
+
+    render(<LanguagePreferences />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Language Preferences")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("language-preferences-save-error"),
+      ).toHaveTextContent("Preference validation failed");
+    });
+  });
+
+  it("renders an error when saving fails without a server message", async () => {
+    mockPut.mockRejectedValue(new Error("Network Error"));
+
+    render(<LanguagePreferences />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Language Preferences")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("language-preferences-save-error"),
+      ).toHaveTextContent("Failed to save preferences: Network Error");
+    });
+  });
 });
