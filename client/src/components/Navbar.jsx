@@ -627,6 +627,12 @@ const Navbar = () => {
             permission: { resource: "reports", action: "view" },
           },
           {
+            label: t("navbar.meetingWellness"),
+            href: "/meeting-wellness",
+            icon: HeartPulse,
+            permission: { resource: "reports", action: "view" },
+          },
+          {
             label: t("navbar.meetingEnergy"),
             href: "/energy",
             icon: BatteryCharging,

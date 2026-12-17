@@ -16,6 +16,7 @@ import {
   ArrowRight,
   CalendarRange,
   TrendingUp,
+  HeartPulse,
 } from "lucide-react";
 import Navbar from "../components/Navbar.jsx";
 import TopContributorsWidget from "../components/organization/TopContributorsWidget";
@@ -48,6 +49,7 @@ const ROUTE_MAP = {
   reports: "/reports",
   "attendance-analytics": "/attendance-analytics",
   "meeting-cost-analytics": "/meeting-cost-analytics",
+  "meeting-wellness": "/meeting-wellness",
   "meeting-roi-dashboard": "/meeting-roi-dashboard",
   "ai-notes-dashboard": "/ai-notes-dashboard",
   leaderboard: "/leaderboard",
@@ -184,6 +186,19 @@ const Dashboard = () => {
         "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-800",
       accentRing: "group-hover:ring-blue-100 dark:group-hover:ring-blue-900/40",
       adminOnly: true,
+    },
+    {
+      id: "meeting-wellness",
+      icon: HeartPulse,
+      title: "Meeting Wellness Dashboard",
+      description:
+        "Monitor meeting fatigue, burnout risk, participant time, and recurring meeting costs.",
+      iconBg: "bg-rose-50 dark:bg-rose-900/30",
+      iconColor: "text-rose-600 dark:text-rose-400",
+      tag: "Wellness",
+      tagColor:
+        "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-100 dark:border-rose-800",
+      accentRing: "group-hover:ring-rose-100 dark:group-hover:ring-rose-900/40",
     },
     {
       id: "meeting-roi-dashboard",

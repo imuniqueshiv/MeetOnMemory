@@ -130,6 +130,9 @@ const MeetingHealthDashboard = lazy(
 const MeetingEnergyPredictor = lazy(
   () => import("../pages/MeetingEnergyPredictor.jsx"),
 );
+const MeetingWellnessDashboard = lazy(
+  () => import("../pages/MeetingWellnessDashboard.jsx"),
+);
 const AutomationRules = lazy(() => import("../pages/AutomationRules.jsx"));
 const TopicExplorer = lazy(() => import("../pages/TopicExplorer.jsx"));
 const TopicEvolutionExplorerPage = lazy(
@@ -1185,6 +1188,14 @@ const ProtectedRoutes = (
       element={
         <ProtectedRoute resource="reports" action="view">
           <MeetingEnergyPredictor />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/meeting-wellness"
+      element={
+        <ProtectedRoute resource="reports" action="view">
+          <MeetingWellnessDashboard />
         </ProtectedRoute>
       }
     />
