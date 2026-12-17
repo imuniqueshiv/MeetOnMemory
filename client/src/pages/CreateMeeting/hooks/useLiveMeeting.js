@@ -2,6 +2,11 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { meetingApi } from "../../../services";
 import { generateRoomId } from "../utils/utils";
+import {
+  isConsentAccepted,
+  saveSessionConsent,
+  toConsentRequestFields,
+} from "../../../utils/recordingConsent.js";
 
 export const useLiveMeeting = () => {
   const [liveParticipants, setLiveParticipants] = useState([]);
@@ -65,8 +70,20 @@ export const useLiveMeeting = () => {
     setShowRecordingDialog(true);
   };
 
-  const handleRecordingChoice = async (willRecord) => {
+  const handleRecordingChoice = async (willRecord, consentPayload = null) => {
+    // Issue #2247 — never open a recording-enabled room without consent.
+    if (willRecord && !isConsentAccepted(consentPayload)) {
+      toast.error(
+        "Recording consent is required before starting a recorded meeting.",
+      );
+      return;
+    }
+
     setShowRecordingDialog(false);
+
+    if (willRecord) {
+      saveSessionConsent("meeting_recording_consent", consentPayload);
+    }
 
     const recordingStatus = willRecord
       ? "with recording enabled"
@@ -81,6 +98,7 @@ export const useLiveMeeting = () => {
         .notifyLive({
           roomId,
           participants: liveParticipants,
+          ...(willRecord ? toConsentRequestFields(consentPayload) : {}),
         })
         .catch((error) => {
           console.error("Failed to notify participants:", error);

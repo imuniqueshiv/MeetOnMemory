@@ -26,6 +26,9 @@ export const meetingApi = {
 
   summarizeMeeting: (data) => apiClient.post("/api/meetings/summarize", data),
 
+  recordRecordingConsent: (meetingId, data) =>
+    apiClient.post(`/api/meetings/${meetingId}/recording/consent`, data),
+
   getAllMeetings: (params = {}, config = {}) =>
     apiClient.get("/api/meetings/all", { params, ...config }),
 

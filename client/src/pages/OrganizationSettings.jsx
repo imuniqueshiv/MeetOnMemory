@@ -180,6 +180,7 @@ import OrgCustomFieldsSection from "../components/organization/OrgCustomFieldsSe
 import CostConfigSettings from "../components/organization/CostConfigSettings.jsx";
 import SlaConfigPanel from "../components/organization/SlaConfigPanel.jsx";
 import E2eeRolloutPanel from "../components/organization/E2eeRolloutPanel.jsx";
+import RecordingConsentPolicyPanel from "../components/organization/RecordingConsentPolicyPanel.jsx";
 
 // Image editor component
 const ImageEditor = ({ imageUrl, onSave, onCancel, onClose }) => {
@@ -861,6 +862,15 @@ const OrganizationSettings = () => {
     enforceOrgWide: false,
   });
 
+  // Recording Consent Policy State (#2247)
+  const [recordingPolicy, setRecordingPolicy] = useState({
+    requireConsent: false,
+    consentVersion: "1.0",
+    retentionDays: 365,
+    retentionNotice:
+      "Recordings and transcripts are retained according to your organization's data retention settings.",
+  });
+
   // Validation Errors
   const [errors, setErrors] = useState({});
 
@@ -1167,6 +1177,16 @@ const OrganizationSettings = () => {
           org.e2eeSettings || { enabled: false, enforceOrgWide: false },
         );
 
+        setRecordingPolicy(
+          org.recordingPolicy || {
+            requireConsent: false,
+            consentVersion: "1.0",
+            retentionDays: 365,
+            retentionNotice:
+              "Recordings and transcripts are retained according to your organization's data retention settings.",
+          },
+        );
+
         setUserRole(data.userRole || "member");
         setCanEdit(data.canEdit !== undefined ? data.canEdit : false);
       } else {
@@ -1195,6 +1215,22 @@ const OrganizationSettings = () => {
       );
       if (data?.success) {
         setE2eeSettings(data.organization?.e2eeSettings || updatedE2ee);
+      }
+    },
+    [metadata._id],
+  );
+
+  const handleSaveRecordingPolicy = useCallback(
+    async (updatedPolicy) => {
+      if (!metadata._id) return;
+      const { data } = await organizationApi.updateOrganizationSettings(
+        metadata._id,
+        {
+          recordingPolicy: updatedPolicy,
+        },
+      );
+      if (data?.success) {
+        setRecordingPolicy(data.organization?.recordingPolicy || updatedPolicy);
       }
     },
     [metadata._id],
@@ -2347,6 +2383,11 @@ const OrganizationSettings = () => {
               canEdit={canEdit}
               onSave={handleSaveE2eeSettings}
             />
+            <RecordingConsentPolicyPanel
+              recordingPolicy={recordingPolicy}
+              canEdit={canEdit}
+              onSave={handleSaveRecordingPolicy}
+            />
             <OrgCustomFieldsSection orgId={metadata._id} />
             <SlaConfigPanel organizationId={metadata._id} />
             <CostConfigSettings canEdit={canEdit} />
@@ -2354,11 +2395,17 @@ const OrganizationSettings = () => {
         ) : (
           <div className="mt-8 space-y-8">
             {metadata._id && (
-              <E2eeRolloutPanel
-                organizationId={metadata._id}
-                e2eeSettings={e2eeSettings}
-                canEdit={false}
-              />
+              <>
+                <E2eeRolloutPanel
+                  organizationId={metadata._id}
+                  e2eeSettings={e2eeSettings}
+                  canEdit={false}
+                />
+                <RecordingConsentPolicyPanel
+                  recordingPolicy={recordingPolicy}
+                  canEdit={false}
+                />
+              </>
             )}
             <CostConfigSettings canEdit={canEdit} />
           </div>

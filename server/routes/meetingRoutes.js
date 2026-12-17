@@ -65,6 +65,7 @@ import {
   uploadTranscriptAudio,
   getTranscript,
   retryTranscription,
+  recordRecordingConsent,
   uploadTranscriptChunk,
   storeEncryptedTranscript,
   persistCaptionSegments,
@@ -153,6 +154,16 @@ router.use(apiLimiter);
 
 // ========== RECORDING / LIVE TRANSCRIPT (Issue #679 contract) ==========
 // Frontend expects these under /api/meetings/:meetingId/...
+
+// POST /api/meetings/:meetingId/recording/consent
+router.post(
+  "/:meetingId/recording/consent",
+  userAuth,
+  uploadLimiter,
+  requireOrgMembership,
+  requirePermission("meetings", "create"),
+  recordRecordingConsent,
+);
 
 // POST /api/meetings/:meetingId/recording/start
 router.post(

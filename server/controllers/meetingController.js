@@ -23,6 +23,10 @@ import * as MeetingService from "../services/MeetingService.js";
 import * as MeetingInviteService from "../services/MeetingInviteService.js";
 import * as MeetingCloneService from "../services/meetingCloneService.js";
 import { ValidationError, UnauthorizedError } from "../utils/errors.js";
+import {
+  prepareNewMeetingConsent,
+  mergeRecordingConsent,
+} from "../utils/recordingConsent.js";
 import AuditService from "../services/AuditService.js";
 import { sendSuccess } from "../utils/responseHandler.js";
 import {
@@ -327,12 +331,32 @@ export const uploadMeeting = async (req, res, next) => {
       throw zodErr;
     }
 
+    let consent = null;
+    try {
+      ({ consent } = await prepareNewMeetingConsent({
+        organizationId: req.user?.organization || null,
+        body: req.body,
+        user: req.user,
+        request: req,
+      }));
+    } catch (consentErr) {
+      if (uploadedFilePath) {
+        try {
+          const safePath = validatePath(uploadedFilePath);
+          if (fs.existsSync(safePath)) fs.unlinkSync(safePath);
+        } catch {
+          // ignore cleanup errors
+        }
+      }
+      throw consentErr;
+    }
+
     const { meeting, transcript } =
       await MeetingService.uploadAndTranscribeMeeting(
         uploaderId,
         req.user?.organization || null,
         req.file,
-        validated,
+        { ...validated, recordingConsent: consent },
       );
 
     return sendSuccess(
@@ -365,12 +389,29 @@ export const uploadAudioForMeeting = async (req, res, next) => {
       throw new ValidationError("Meeting ID is required");
     }
 
+    const { consent } = await prepareNewMeetingConsent({
+      organizationId: req.user?.organization || null,
+      body: req.body,
+      user: req.user,
+      request: req,
+    });
+
     const { meeting, transcript } =
       await MeetingService.uploadAudioForExistingMeeting(
         uploaderId,
         meetingId,
         req.file,
       );
+
+    if (consent?.accepted) {
+      meeting.recordingConsent = mergeRecordingConsent(
+        meeting.recordingConsent,
+        consent,
+      );
+      if (typeof meeting.save === "function") {
+        await meeting.save();
+      }
+    }
 
     return sendSuccess(
       res,
